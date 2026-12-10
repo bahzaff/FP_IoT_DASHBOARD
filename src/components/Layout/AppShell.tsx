@@ -8,9 +8,11 @@ import {
   ChevronRight,
   Clock,
   Cpu,
+  Database,
   Menu,
   Moon,
   Radio,
+  RefreshCw,
   Sliders,
   Sun,
   Usb,
@@ -41,6 +43,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     isGuideOpen,
     setIsGuideOpen,
     setIsGroupConfigOpen,
+    dbConnected,
+    isSyncingDb,
+    refreshFromNeon,
     alertMessage,
     clearAlert,
   } = useSensorSession();
@@ -295,6 +300,25 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} />
                   <span>{statusMeta.label}</span>
                 </div>
+
+                {/* Neon DB Cloud Sync Indicator + Manual Refresh */}
+                <button
+                  onClick={() => void refreshFromNeon()}
+                  className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold backdrop-blur-md transition-colors ${
+                    dbConnected
+                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                      : 'bg-white/[0.07] border-white/10 text-zinc-400 hover:bg-white/15'
+                  }`}
+                  title={
+                    dbConnected
+                      ? 'Terhubung ke Neon PostgreSQL — klik untuk sinkronkan data terbaru'
+                      : 'Neon DB belum terhubung (cek DATABASE_URL di .env)'
+                  }
+                >
+                  <Database className="h-3.5 w-3.5" />
+                  <span>{dbConnected ? 'Neon DB' : 'Local Only'}</span>
+                  <RefreshCw className={`h-3 w-3 ${isSyncingDb ? 'animate-spin' : ''}`} />
+                </button>
 
                 {/* Real-Time Local Clock */}
                 <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/10 text-xs font-mono text-zinc-100">

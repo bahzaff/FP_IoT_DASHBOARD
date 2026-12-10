@@ -72,7 +72,11 @@ cd FP_IoT_DASHBOARD
 # 2. Install seluruh dependencies
 npm install
 
-# 3. Jalankan development server (otomatis expose ke jaringan Wi-Fi lokal)
+# 3. (Opsional — Cloud Sync Neon PostgreSQL antar laptop)
+# Salin .env.example menjadi .env lalu isi DATABASE_URL Neon kelompok
+cp .env.example .env
+
+# 4. Jalankan development server (otomatis expose ke jaringan Wi-Fi lokal & auto-buat tabel Neon)
 npm run dev
 ```
 Setelah berjalan, buka alamat **`http://localhost:5173/`** di browser.

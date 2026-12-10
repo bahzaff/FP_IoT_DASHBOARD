@@ -206,6 +206,81 @@ export const acquisitionStorage = {
     }
   },
 
+  // ---- Built-in Neon PostgreSQL Cloud Sync (via /api/db/* middleware) ----
+  async fetchNeonState(): Promise<{
+    connected: boolean;
+    readings: SensorReadingRow[];
+    logbook: SessionLogEntry[];
+    soilGroups: SoilGroupConfig[];
+  }> {
+    try {
+      const res = await fetch('/api/db/state');
+      if (!res.ok) return { connected: false, readings: [], logbook: [], soilGroups: [] };
+      const data = (await res.json()) as {
+        connected?: boolean;
+        readings?: SensorReadingRow[];
+        logbook?: SessionLogEntry[];
+        soilGroups?: SoilGroupConfig[];
+      };
+      return {
+        connected: Boolean(data.connected),
+        readings: Array.isArray(data.readings) ? data.readings : [],
+        logbook: Array.isArray(data.logbook) ? data.logbook : [],
+        soilGroups: Array.isArray(data.soilGroups) ? data.soilGroups : [],
+      };
+    } catch {
+      return { connected: false, readings: [], logbook: [], soilGroups: [] };
+    }
+  },
+
+  async pushReadingToNeon(row: SensorReadingRow): Promise<void> {
+    try {
+      await fetch('/api/db/reading', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(row),
+      });
+    } catch {
+      // Offline fallback remains in IndexedDB
+    }
+  },
+
+  async pushLogbookToNeon(entries: SessionLogEntry[]): Promise<void> {
+    try {
+      await fetch('/api/db/logbook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries }),
+      });
+    } catch {
+      // Offline fallback remains in localStorage
+    }
+  },
+
+  async pushGroupsToNeon(groups: Record<SoilGroupCode, SoilGroupConfig>): Promise<void> {
+    try {
+      await fetch('/api/db/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groups: Object.values(groups) }),
+      });
+    } catch {
+      // Offline fallback remains in localStorage
+    }
+  },
+
+  async deleteNeonSession(code?: SessionCode, phase?: string, clearAll?: boolean): Promise<void> {
+    try {
+      const params = new URLSearchParams();
+      if (code) params.set('code', code);
+      if (phase) params.set('phase', phase);
+      if (clearAll) params.set('all', 'true');
+      await fetch(`/api/db/session?${params.toString()}`, { method: 'DELETE' });
+    } catch {
+      // Ignore network errors
+    }
+  },
+
   // ---- Backend-Ready API Service (Supabase / Firebase / Express) ----
   async syncSessionToBackend(
     config: RemoteBackendConfig,

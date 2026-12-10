@@ -138,6 +138,11 @@ interface SensorSessionContextValue {
   togglePump: () => void;
   setPumpAutoMode: (mode: 'manual' | 'sampling_purging' | 'purging_only') => void;
 
+  // Neon PostgreSQL Cloud Sync
+  dbConnected: boolean;
+  isSyncingDb: boolean;
+  refreshFromNeon: () => Promise<void>;
+
   // Modals & Alerts
   alertMessage: string | null;
   clearAlert: () => void;
@@ -209,19 +214,66 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const [remoteConfig, setRemoteConfigState] = useState<RemoteBackendConfig>(() =>
     acquisitionStorage.loadRemoteConfig()
   );
+  const [dbConnected, setDbConnected] = useState<boolean>(false);
+  const [isSyncingDb, setIsSyncingDb] = useState<boolean>(false);
+  const hasHydratedNeonRef = useRef<boolean>(false);
 
-  // Hydrate persisted dataset from IndexedDB on mount
+  const refreshFromNeon = useCallback(async () => {
+    setIsSyncingDb(true);
+    try {
+      const state = await acquisitionStorage.fetchNeonState();
+      setDbConnected(state.connected);
+      if (state.connected) {
+        if (state.readings.length > 0) {
+          setAllRecordedRows(state.readings);
+          void acquisitionStorage.replaceAllReadings(state.readings);
+        }
+        if (state.logbook.length > 0) {
+          setLogbook((prev) => {
+            const map = new Map(state.logbook.map((item) => [item.code, item]));
+            return prev.map((tpl) => {
+              const remote = map.get(tpl.code);
+              return remote ? { ...tpl, ...remote, sessionNumber: tpl.sessionNumber } : tpl;
+            });
+          });
+        }
+        if (state.soilGroups.length > 0) {
+          setSoilGroups((prev) => {
+            const next = { ...prev };
+            for (const g of state.soilGroups) {
+              const code = g.code as SoilGroupCode;
+              if (next[code]) next[code] = { ...next[code], ...g };
+            }
+            acquisitionStorage.saveSoilGroups(next);
+            return next;
+          });
+        }
+      }
+    } finally {
+      hasHydratedNeonRef.current = true;
+      setIsSyncingDb(false);
+    }
+  }, []);
+
+  // Hydrate from IndexedDB first (instant), then sync latest from Neon PostgreSQL
   useEffect(() => {
     void acquisitionStorage.loadAllReadings().then((rows) => {
       if (rows.length > 0) {
         setAllRecordedRows(rows);
       }
     });
-  }, []);
+    void refreshFromNeon();
+  }, [refreshFromNeon]);
 
+  // Save logbook locally and debounced-upsert to Neon DB
   useEffect(() => {
     acquisitionStorage.saveLogbook(logbook);
-  }, [logbook]);
+    if (!dbConnected || !hasHydratedNeonRef.current) return;
+    const t = window.setTimeout(() => {
+      void acquisitionStorage.pushLogbookToNeon(logbook);
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [logbook, dbConnected]);
 
   const updateSoilGroupName = useCallback(
     (code: SoilGroupCode, name: string, description?: string) => {
@@ -235,6 +287,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
           },
         };
         acquisitionStorage.saveSoilGroups(next);
+        void acquisitionStorage.pushGroupsToNeon(next);
         return next;
       });
     },
@@ -399,6 +452,17 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     timerRunningRef.current = timer.isRunning;
   }, [timer.phase, timer.isRunning]);
 
+  // Auto-refresh from Neon every 15s when idle so teammates on localhost stay synced
+  useEffect(() => {
+    if (!dbConnected) return;
+    const id = window.setInterval(() => {
+      if (phaseRef.current === 'idle' && !timerRunningRef.current) {
+        void refreshFromNeon();
+      }
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, [dbConnected, refreshFromNeon]);
+
   // Auto-control Pump / Relay based on active Experiment Phase
   useEffect(() => {
     if (pumpAutoMode === 'manual') return;
@@ -503,6 +567,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
 
           setAllRecordedRows((prev) => [...prev, row]);
           void acquisitionStorage.saveReading(row);
+          void acquisitionStorage.pushReadingToNeon(row);
 
           setLogbook((prev) =>
             prev.map((e) => (e.code === sessionCode ? { ...e, baselineCount: bCount } : e))
@@ -520,6 +585,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
 
           setAllRecordedRows((prev) => [...prev, row]);
           void acquisitionStorage.saveReading(row);
+          void acquisitionStorage.pushReadingToNeon(row);
 
           setLogbook((prev) =>
             prev.map((e) => (e.code === sessionCode ? { ...e, sampleCount: sCount } : e))
@@ -568,6 +634,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       void acquisitionStorage.replaceAllReadings(kept);
       return kept;
     });
+    void acquisitionStorage.deleteNeonSession(activeSessionCode, 'sampling');
     samplingCountRef.current = 0;
     setSensorStats(buildEmptyStats());
     setLogbook((prev) =>
@@ -616,6 +683,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const resetSessionData = useCallback(
     async (code: SessionCode) => {
       await acquisitionStorage.clearReadingsBySession(code);
+      await acquisitionStorage.deleteNeonSession(code);
       setAllRecordedRows((prev) => prev.filter((r) => r.session_code !== code));
       setLogbook((prev) =>
         prev.map((e) =>
@@ -648,6 +716,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const resetAllAcquisition = useCallback(async () => {
     timer.stopPhase();
     await acquisitionStorage.replaceAllReadings([]);
+    await acquisitionStorage.deleteNeonSession(undefined, undefined, true);
     setAllRecordedRows([]);
     setLiveWindow([]);
     setSensorStats(buildEmptyStats());
@@ -803,6 +872,9 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     pumpAutoMode,
     togglePump,
     setPumpAutoMode,
+    dbConnected,
+    isSyncingDb,
+    refreshFromNeon,
     alertMessage,
     clearAlert: () => setAlertMessage(null),
     isGuideOpen,
