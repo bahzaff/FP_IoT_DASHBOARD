@@ -18,6 +18,9 @@ interface CsvUploaderCardProps {
   onlySamplingPhase: boolean;
   onOnlySamplingPhaseChange: (val: boolean) => void;
   onDatasetLoaded: (summary: CsvImportSummary) => void;
+  onLoadFromNeon?: () => void;
+  neonRowCount?: number;
+  dbConnected?: boolean;
   sourceBanner?: string | null;
 }
 
@@ -26,6 +29,9 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
   onlySamplingPhase,
   onOnlySamplingPhaseChange,
   onDatasetLoaded,
+  onLoadFromNeon,
+  neonRowCount = 0,
+  dbConnected = false,
   sourceBanner,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -82,13 +88,25 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={handleLoadSample1080}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-glow transition-all"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Load Sample Dataset (1.800 baris G0–G3)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onLoadFromNeon && (dbConnected || neonRowCount > 0) && (
+            <button
+              onClick={onLoadFromNeon}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-all"
+            >
+              <Database className="h-3.5 w-3.5" />
+              <span>Muat dari Neon DB ({neonRowCount} baris)</span>
+            </button>
+          )}
+
+          <button
+            onClick={handleLoadSample1080}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-glow transition-all"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Load Sample Dataset (1.800 baris G0–G3)</span>
+          </button>
+        </div>
       </div>
 
       {sourceBanner && (

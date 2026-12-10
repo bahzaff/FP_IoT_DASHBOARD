@@ -17,7 +17,14 @@ import { ClassifierConfigCard } from '../components/Classification/ClassifierCon
 import { ClassificationResultsView } from '../components/Classification/ClassificationResultsView';
 
 export const ClassificationPage: React.FC = () => {
-  const { soilGroups, transferredDataset, clearTransferredDataset } = useSensorSession();
+  const {
+    soilGroups,
+    transferredDataset,
+    clearTransferredDataset,
+    allRecordedRows,
+    dbConnected,
+    refreshFromNeon,
+  } = useSensorSession();
 
   const [dataset, setDataset] = useState<CsvImportSummary | null>(null);
   const [onlySamplingPhase, setOnlySamplingPhase] = useState<boolean>(true);
@@ -35,24 +42,98 @@ export const ClassificationPage: React.FC = () => {
   const [result, setResult] = useState<SoilClassificationResult | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
 
+  const loadRowsIntoState = (
+    rows: Record<string, string | number>[],
+    fileName: string,
+    banner: string
+  ) => {
+    try {
+      const csvText = Papa.unparse(rows);
+      const summary = parseAcquisitionCsvText(csvText, fileName);
+      setDataset(summary);
+      setResult(null);
+      setRunError(null);
+      setSourceBanner(banner);
+    } catch {
+      // ignore invalid rows
+    }
+  };
+
   // Auto-receive dataset transferred via "Send to Classification" from Page 1
   useEffect(() => {
     if (transferredDataset && transferredDataset.rows.length > 0) {
-      try {
-        const csvText = Papa.unparse(transferredDataset.rows);
-        const summary = parseAcquisitionCsvText(csvText, transferredDataset.fileName);
-        setDataset(summary);
-        setResult(null);
-        setRunError(null);
-        setSourceBanner(
-          `Menerima ${summary.totalRows} baris langsung dari halaman Live Monitoring (${summary.samplingRowsCount} baris fase sampling).`
-        );
-        clearTransferredDataset();
-      } catch {
-        // ignore
-      }
+      loadRowsIntoState(
+        transferredDataset.rows,
+        transferredDataset.fileName,
+        `Menerima ${transferredDataset.rows.length} baris langsung dari halaman Live Monitoring.`
+      );
+      clearTransferredDataset();
     }
   }, [transferredDataset, clearTransferredDataset]);
+
+  // Auto-load from Neon DB / recorded session if Page 2 is opened directly with no CSV yet
+  useEffect(() => {
+    if (!dataset && !transferredDataset && allRecordedRows.length > 0) {
+      const mapped = allRecordedRows.map((r) => ({
+        timestamp: r.timestamp,
+        session_code: r.session_code,
+        group_code: r.group_code,
+        phase: r.phase,
+        mq2: r.mq2,
+        mq3: r.mq3,
+        mq4: r.mq4,
+        mq8: r.mq8,
+        mq135: r.mq135,
+        ...(r.base_mq2 !== undefined
+          ? {
+              base_mq2: r.base_mq2,
+              base_mq3: r.base_mq3 ?? 0,
+              base_mq4: r.base_mq4 ?? 0,
+              base_mq8: r.base_mq8 ?? 0,
+              base_mq135: r.base_mq135 ?? 0,
+            }
+          : {}),
+      }));
+      loadRowsIntoState(
+        mapped,
+        `neon_db_sync_${mapped.length}baris.csv`,
+        `Otomatis memuat ${mapped.length} baris terbaru dari ${
+          dbConnected ? 'Neon PostgreSQL' : 'Penyimpanan Lokal'
+        }.`
+      );
+    }
+  }, [dataset, transferredDataset, allRecordedRows, dbConnected]);
+
+  const handleLoadFromNeon = async () => {
+    await refreshFromNeon();
+    if (allRecordedRows.length > 0) {
+      const mapped = allRecordedRows.map((r) => ({
+        timestamp: r.timestamp,
+        session_code: r.session_code,
+        group_code: r.group_code,
+        phase: r.phase,
+        mq2: r.mq2,
+        mq3: r.mq3,
+        mq4: r.mq4,
+        mq8: r.mq8,
+        mq135: r.mq135,
+        ...(r.base_mq2 !== undefined
+          ? {
+              base_mq2: r.base_mq2,
+              base_mq3: r.base_mq3 ?? 0,
+              base_mq4: r.base_mq4 ?? 0,
+              base_mq8: r.base_mq8 ?? 0,
+              base_mq135: r.base_mq135 ?? 0,
+            }
+          : {}),
+      }));
+      loadRowsIntoState(
+        mapped,
+        `neon_db_sync_${mapped.length}baris.csv`,
+        `Berhasil memuat ulang ${mapped.length} baris terbaru dari Neon PostgreSQL.`
+      );
+    }
+  };
 
   const handleDatasetLoaded = (summary: CsvImportSummary) => {
     setDataset(summary);
@@ -108,6 +189,9 @@ export const ClassificationPage: React.FC = () => {
         onlySamplingPhase={onlySamplingPhase}
         onOnlySamplingPhaseChange={setOnlySamplingPhase}
         onDatasetLoaded={handleDatasetLoaded}
+        onLoadFromNeon={() => void handleLoadFromNeon()}
+        neonRowCount={allRecordedRows.length}
+        dbConnected={dbConnected}
         sourceBanner={sourceBanner}
       />
 
