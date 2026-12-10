@@ -19,13 +19,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Filter, Search } from 'lucide-react';
+import { Download, Filter, Flame, MapPin, Search } from 'lucide-react';
 import {
   SENSOR_KEYS,
   SENSOR_META,
   SensorKey,
-  SOIL_GROUP_CODES,
+  SOIL_CONDITION_CODES,
+  SOIL_CONDITIONS,
   SoilClassificationResult,
+  SoilConditionCode,
   SoilGroupCode,
   SoilGroupConfig,
 } from '../../types/sensor';
@@ -58,13 +60,12 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
   const gridStroke = theme === 'dark' ? '#27272e' : '#e4e4e7';
   const tickFill = theme === 'dark' ? '#a1a1aa' : '#71717a';
 
-  // Downsample time-series scatter gently if > 600 points for smooth rendering while keeping all classes visible
-  const timeSeriesByClass = useMemo(() => {
-    const groups: Record<SoilGroupCode, { x: number; y: number; session: string }[]> = {
-      G0: [],
-      G1: [],
-      G2: [],
-      G3: [],
+  const timeSeriesByCondition = useMemo(() => {
+    const groups: Record<SoilConditionCode, { x: number; y: number; session: string }[]> = {
+      KERING: [],
+      MENGURAI: [],
+      SUBUR: [],
+      RUSAK: [],
     };
     const step = result.rows.length > 600 ? Math.ceil(result.rows.length / 600) : 1;
     for (let i = 0; i < result.rows.length; i += step) {
@@ -104,7 +105,102 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
 
   return (
     <div className="space-y-5">
-      {/* 1. Summary KPI Cards (Total + G0–G3) */}
+      {/* 0. Ringkasan Hasil & Sensor Tertinggi per Tempat (G0..G3) */}
+      {result.locationDiagnoses.length > 0 && (
+        <section className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 space-y-4">
+          <div>
+            <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-brand-500" />
+              <span>Kesimpulan Hasil &amp; Sensor Tertinggi per Tempat</span>
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Menampilkan pembacaan ke-5 sensor di tiap lokasi, sensor mana yang paling tinggi, dan
+              hasil kondisi tanahnya
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            {result.locationDiagnoses.map((diag) => {
+              const liveLocName = soilGroups[diag.locationCode]?.name || diag.locationName;
+              return (
+                <div
+                  key={diag.locationCode}
+                  className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800 p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-white truncate">
+                        <span
+                          className="px-2 py-0.5 rounded-md font-mono text-[10px] text-white"
+                          style={{ backgroundColor: diag.locationColor }}
+                        >
+                          {diag.locationCode}
+                        </span>
+                        <span className="truncate">{liveLocName}</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400 shrink-0">
+                        {diag.rowCount} baris
+                      </span>
+                    </div>
+
+                    {/* Predicted Condition Pill */}
+                    <div
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+                      style={{
+                        backgroundColor: `${diag.dominantConditionColor}22`,
+                        color: diag.dominantConditionColor,
+                      }}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: diag.dominantConditionColor }}
+                      />
+                      <span>
+                        {diag.dominantConditionName} ({diag.dominantPct}%)
+                      </span>
+                    </div>
+
+                    {/* Highest Sensor Highlight */}
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-300">
+                      <Flame className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Tertinggi: <strong>{diag.highestSensorLabel}</strong> (avg{' '}
+                        {diag.highestSensorAvg})
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* All 5 Sensors Mini Strip */}
+                  <div className="grid grid-cols-5 gap-1 pt-2 border-t border-zinc-200/70 dark:border-zinc-800 text-center font-mono">
+                    {SENSOR_KEYS.map((key) => {
+                      const isPeak = key === diag.highestSensorKey;
+                      return (
+                        <div
+                          key={key}
+                          className={`rounded-lg py-1 px-0.5 ${
+                            isPeak
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold'
+                              : 'text-zinc-600 dark:text-zinc-400'
+                          }`}
+                        >
+                          <div className="text-[9px] opacity-80">{SENSOR_META[key].label}</div>
+                          <div className="text-[11px]">{Math.round(diag.sensorAverages[key])}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                    {diag.reasonSummary}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 1. Summary KPI Cards (Total + 4 Kondisi Tanah) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         <div className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 flex flex-col justify-between">
           <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
@@ -147,17 +243,16 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         ))}
       </section>
 
-      {/* 2. Distribution Chart + Sensor Profile Chart (Radar / Grouped Bar) */}
+      {/* 2. Distribution Chart + Sensor Profile Chart (per Kondisi Tanah) */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Distribution Chart */}
         <div className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-                Distribusi 4 Kelas Tanah (G0 – G3)
+                Distribusi Hasil Kondisi Tanah
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Proporsi hasil prediksi sesuai warna kelas
+                Proporsi hasil prediksi seluruh sampel
               </p>
             </div>
             <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px] font-semibold">
@@ -215,8 +310,8 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                 <BarChart data={result.summary} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
                   <XAxis
-                    dataKey="code"
-                    tick={{ fontSize: 12, fill: tickFill, fontFamily: 'JetBrains Mono' }}
+                    dataKey="className"
+                    tick={{ fontSize: 11, fill: tickFill }}
                     tickLine={false}
                     axisLine={false}
                   />
@@ -240,15 +335,15 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
           </div>
         </div>
 
-        {/* Sensor Profile Chart (Radar Chart / Grouped Bar Chart) */}
+        {/* Sensor Profile Chart per Kondisi Tanah */}
         <div className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-                Profil Rata-Rata 5 Sensor MQ per Kelas
+                Profil Rata-Rata 5 Sensor per Kondisi Tanah
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Pola sidik jari gas (MQ-2, 3, 4, 8, 135) pada G0 – G3
+                Pola gas (MQ-2, 3, 4, 8, 135) pada tiap hasil klasifikasi
               </p>
             </div>
             <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px] font-semibold">
@@ -278,7 +373,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
           <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               {profileChartType === 'radar' ? (
-                <RadarChart data={result.sensorProfiles} cx="50%" cy="50%" outerRadius="74%">
+                <RadarChart data={result.conditionProfiles} cx="50%" cy="50%" outerRadius="74%">
                   <PolarGrid stroke={gridStroke} />
                   <PolarAngleAxis
                     dataKey="sensor"
@@ -294,13 +389,13 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  {SOIL_GROUP_CODES.map((code) => (
+                  {SOIL_CONDITION_CODES.map((code) => (
                     <Radar
                       key={code}
-                      name={`${code} ${soilGroups[code].name}`}
+                      name={SOIL_CONDITIONS[code].name}
                       dataKey={code}
-                      stroke={soilGroups[code].color}
-                      fill={soilGroups[code].color}
+                      stroke={SOIL_CONDITIONS[code].color}
+                      fill={SOIL_CONDITIONS[code].color}
                       fillOpacity={0.18}
                       strokeWidth={2}
                     />
@@ -308,7 +403,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                 </RadarChart>
               ) : (
                 <BarChart
-                  data={result.sensorProfiles}
+                  data={result.conditionProfiles}
                   margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
@@ -328,12 +423,12 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  {SOIL_GROUP_CODES.map((code) => (
+                  {SOIL_CONDITION_CODES.map((code) => (
                     <Bar
                       key={code}
                       dataKey={code}
-                      name={`${code} ${soilGroups[code].name}`}
-                      fill={soilGroups[code].color}
+                      name={SOIL_CONDITIONS[code].name}
+                      fill={SOIL_CONDITIONS[code].color}
                       radius={[4, 4, 0, 0]}
                     />
                   ))}
@@ -344,15 +439,15 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </div>
       </section>
 
-      {/* 3. Time-Series Annotated Chart (Colored by Predicted Soil Class) */}
+      {/* 3. Time-Series Annotated Chart */}
       <section className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-              Time-Series Annotated Chart (Warna sesuai Kelas Prediksi)
+              Time-Series Annotated Chart (Warna sesuai Kondisi Tanah)
             </h3>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Visualisasi sebaran pembacaan sensor sepanjang urutan waktu akuisisi
+              Visualisasi pembacaan sensor sepanjang urutan waktu akuisisi
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -403,12 +498,12 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                 }}
               />
               <Legend wrapperStyle={{ fontSize: '11px' }} />
-              {SOIL_GROUP_CODES.map((code) => (
+              {SOIL_CONDITION_CODES.map((code) => (
                 <Scatter
                   key={code}
-                  name={`${code} — ${soilGroups[code].name}`}
-                  data={timeSeriesByClass[code]}
-                  fill={soilGroups[code].color}
+                  name={SOIL_CONDITIONS[code].name}
+                  data={timeSeriesByCondition[code]}
+                  fill={SOIL_CONDITIONS[code].color}
                 />
               ))}
             </ScatterChart>
@@ -416,7 +511,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </div>
       </section>
 
-      {/* 4. Classified Data Table + Filters (Class + Session Code) + Export */}
+      {/* 4. Classified Data Table + Export */}
       <section className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -424,8 +519,8 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
               Tabel Hasil Klasifikasi Kondisi Tanah
             </h3>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {filteredRows.length} baris ditampilkan · Filter berdasarkan kelas (G0–G3) atau kode sesi
-              (G0_U1–G3_U5)
+              {filteredRows.length} baris ditampilkan · Filter berdasarkan kondisi tanah atau kode
+              sesi (G0_U1–G3_U5)
             </p>
           </div>
 
@@ -470,12 +565,11 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
                 <span>
-                  {s.code} ({s.count})
+                  {s.className} ({s.count})
                 </span>
               </button>
             ))}
 
-            {/* Session Code Filter */}
             <select
               value={sessionFilter}
               onChange={(e) => {
@@ -528,7 +622,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70 font-mono">
                 {pagedRows.map((row) => {
-                  const color = soilGroups[row.Predicted_Code].color;
+                  const color = SOIL_CONDITIONS[row.Predicted_Code].color;
                   return (
                     <tr key={row.__index} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
                       <td className="px-3 py-2 text-zinc-400">{row.__index}</td>

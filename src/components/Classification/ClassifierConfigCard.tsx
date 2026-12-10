@@ -5,7 +5,8 @@ import {
   CsvImportSummary,
   DEFAULT_DELTA_RULE_THRESHOLDS,
   DEFAULT_RAW_RULE_THRESHOLDS,
-  SOIL_GROUP_CODES,
+  SOIL_CONDITION_CODES,
+  SOIL_CONDITIONS,
   SoilGroupCode,
   SoilGroupConfig,
   SoilRuleThresholds,
@@ -88,10 +89,11 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
         <div>
           <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
             <BrainCircuit className="h-4 w-4 text-brand-500" />
-            <span>2. Classification Engine (G0 – G3 · Client-Side)</span>
+            <span>2. Classification Engine (Kondisi Tanah · Client-Side)</span>
           </h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Petakan 5 fitur sensor MQ (MQ-2, MQ-3, MQ-4, MQ-8, MQ-135) ke 4 kelas kondisi tanah
+            Setiap lokasi (G0–G3) membaca seluruh 5 sensor MQ secara bersamaan, lalu mesin menentukan
+            sensor tertinggi &amp; kondisi tanahnya
           </p>
         </div>
 
@@ -121,23 +123,21 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
         </div>
       </div>
 
-      {/* 4 Soil Class Legend Badges */}
+      {/* 4 Soil Condition Classes Legend (Independent from G0-G3 Location Names) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
-        {SOIL_GROUP_CODES.map((code) => {
-          const g = soilGroups[code];
+        {SOIL_CONDITION_CODES.map((code) => {
+          const cond = SOIL_CONDITIONS[code];
           return (
             <div
               key={code}
               className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 p-3"
             >
               <div className="flex items-center gap-2 font-bold text-zinc-900 dark:text-white">
-                <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
-                <span>
-                  {g.code} — {g.name}
-                </span>
+                <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: cond.color }} />
+                <span>{cond.name}</span>
               </div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                {g.description}
+                {cond.description}
               </p>
             </div>
           );
@@ -173,7 +173,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-rose-500 block">
-                G3 ({soilGroups.G3.name}) · MQ-4/8/2 ≥
+                Tanah Rusak · MQ-4 / MQ-8 / MQ-2 ≥
               </label>
               <input
                 type="number"
@@ -191,7 +191,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
 
             <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-blue-500 block">
-                G1 ({soilGroups.G1.name}) · MQ-3 ≥
+                Tanah Mengurai · MQ-3 ≥
               </label>
               <input
                 type="number"
@@ -209,7 +209,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
 
             <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-emerald-500 block">
-                G2 ({soilGroups.G2.name}) · MQ-135 ≥
+                Tanah Subur · MQ-135 ≥
               </label>
               <input
                 type="number"
@@ -240,7 +240,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 }
                 className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-sm font-mono font-bold"
               />
-              <span className="text-[10px] text-zinc-400 block">Batas atas sensor rendah (G0/G2)</span>
+              <span className="text-[10px] text-zinc-400 block">Batas atas sensor rendah (Kering/Subur)</span>
             </div>
           </div>
         </div>

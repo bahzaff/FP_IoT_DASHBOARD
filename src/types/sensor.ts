@@ -168,6 +168,49 @@ export interface SensorStatsItem {
 // Classification types
 export type ClassificationMode = 'rule' | 'knn';
 
+export type SoilConditionCode = 'KERING' | 'MENGURAI' | 'SUBUR' | 'RUSAK';
+
+export const SOIL_CONDITION_CODES: SoilConditionCode[] = [
+  'KERING',
+  'MENGURAI',
+  'SUBUR',
+  'RUSAK',
+];
+
+export interface SoilConditionMeta {
+  code: SoilConditionCode;
+  name: string;
+  description: string;
+  color: string;
+}
+
+export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
+  KERING: {
+    code: 'KERING',
+    name: 'Tanah Kering',
+    description: 'Semua 5 sensor rendah (mendekati baseline, minim aktivitas penguraian).',
+    color: '#94a3b8', // Slate
+  },
+  MENGURAI: {
+    code: 'MENGURAI',
+    name: 'Tanah Mengurai',
+    description: 'MQ-3 tinggi & MQ-135 sedang–tinggi (proses penguraian organik/kompos).',
+    color: '#3b82f6', // Blue
+  },
+  SUBUR: {
+    code: 'SUBUR',
+    name: 'Tanah Subur',
+    description: 'MQ-135 sedang–tinggi, sementara MQ-2, MQ-3, MQ-4, MQ-8 rendah (matang & sehat).',
+    color: '#10b981', // Emerald
+  },
+  RUSAK: {
+    code: 'RUSAK',
+    name: 'Tanah Rusak',
+    description: 'MQ-4, MQ-8, & MQ-2 tinggi, MQ-135 ikut naik (terlalu basah/anaerobik/membusuk).',
+    color: '#f43f5e', // Rose
+  },
+};
+
 export interface SoilRuleThresholds {
   useDeltaBaseline: boolean;
   anaerobicHighThreshold: number; // MQ-4 / MQ-8 / MQ-2 high -> G3 Tanah Rusak
@@ -214,13 +257,13 @@ export interface ClassifiedSoilRow extends Record<string, string | number | unde
   mq4: number;
   mq8: number;
   mq135: number;
-  Predicted_Code: SoilGroupCode;
+  Predicted_Code: SoilConditionCode;
   Predicted_Class: string;
   Confidence: number;
 }
 
 export interface SoilClassSummary {
-  code: SoilGroupCode;
+  code: SoilConditionCode;
   className: string;
   count: number;
   percentage: number;
@@ -236,12 +279,38 @@ export interface SensorProfileRow {
   G3: number;
 }
 
+export interface ConditionProfileRow {
+  sensor: string;
+  sensorKey: SensorKey;
+  KERING: number;
+  MENGURAI: number;
+  SUBUR: number;
+  RUSAK: number;
+}
+
+export interface LocationDiagnosis {
+  locationCode: SoilGroupCode;
+  locationName: string;
+  locationColor: string;
+  rowCount: number;
+  dominantConditionCode: SoilConditionCode;
+  dominantConditionName: string;
+  dominantConditionColor: string;
+  dominantPct: number;
+  highestSensorLabel: string;
+  highestSensorKey: SensorKey;
+  highestSensorAvg: number;
+  sensorAverages: Record<SensorKey, number>;
+  reasonSummary: string;
+}
+
 export interface SoilClassificationResult {
   mode: ClassificationMode;
   totalProcessed: number;
   rows: ClassifiedSoilRow[];
   summary: SoilClassSummary[];
-  sensorProfiles: SensorProfileRow[];
+  conditionProfiles: ConditionProfileRow[];
+  locationDiagnoses: LocationDiagnosis[];
   availableSessions: string[];
 }
 
