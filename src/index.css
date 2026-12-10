@@ -103,3 +103,8 @@
     @apply rounded-lg px-3 py-1.5 text-xs font-bold bg-ink text-panel;
   }
 }
+
+/* Teks legenda grafik memakai warna teks, bukan warna seri (kontras) */
+.recharts-legend-item-text {
+  color: rgb(var(--ink)) !important;
+}

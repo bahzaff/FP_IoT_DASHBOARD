@@ -153,6 +153,11 @@ export const LogbookPage: React.FC = () => {
           <RotateCcw className="h-4 w-4" />
           Reset sesi {open.code}
         </button>
+        {phase !== 'idle' && (
+          <p className="text-xs text-muted">
+            Tombol reset terkunci selama pengukuran berjalan. Tekan Hentikan di halaman Ukur dulu.
+          </p>
+        )}
       </section>
 
       <section className="card flex flex-wrap gap-2">

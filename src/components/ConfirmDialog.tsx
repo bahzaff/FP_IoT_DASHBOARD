@@ -22,7 +22,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   }, [onCancel]);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+    <div className="fixed inset-0 z-[60] !m-0 flex items-center justify-center bg-black/60 p-4">
       <div role="alertdialog" aria-modal="true" aria-label={title} className="card w-full max-w-md space-y-3">
         <h2 className="text-lg font-extrabold">{title}</h2>
         <p className="text-sm text-muted">{message}</p>

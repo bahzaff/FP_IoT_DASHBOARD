@@ -131,14 +131,14 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink truncate">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink min-w-0">
                         <span
                           className="px-2 py-0.5 rounded-md font-mono text-[10px] text-panel"
                           style={{ backgroundColor: diag.locationColor }}
                         >
                           {diag.locationCode}
                         </span>
-                        <span className="truncate">{liveLocName}</span>
+                        <span>{liveLocName}</span>
                       </span>
                       <span className="text-[10px] font-mono text-muted shrink-0">
                         {diag.rowCount} baris
@@ -180,7 +180,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                           key={key}
                           className={`rounded-lg py-1 px-0.5 ${
                             isPeak
-                              ? 'bg-warn/15 text-warn font-bold'
+                              ? 'bg-warn/15 text-ink font-bold'
                               : 'text-ink'
                           }`}
                         >
@@ -208,7 +208,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
             Total Baris Diproses
           </div>
           <div className="mt-3 flex items-end justify-between">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-leaf/15 text-leaf">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-leaf/15 text-ink">
               {result.mode === 'knn' ? 'KNN' : 'Rule-Based'}
             </span>
             <div className="font-mono font-semibold text-3xl text-ink leading-none">
@@ -222,20 +222,17 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
             key={item.code}
             className="rounded-2xl bg-panel border border-line p-5 flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink truncate">
-                <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                <span className="truncate">{item.className}</span>
-              </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+              <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+              {item.className}
+            </span>
+            <div className="mt-3 flex items-end justify-between gap-2">
               <span
-                className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold shrink-0"
+                className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold"
                 style={{ backgroundColor: `color-mix(in srgb, ${item.color} 22%, transparent)` }}
               >
                 {item.percentage}% baris
               </span>
-            </div>
-            <div className="mt-3 flex items-end justify-between">
-              <span className="text-[11px] text-muted">Baris</span>
               <div className="font-mono font-semibold text-3xl text-ink leading-none">
                 {item.count}
               </div>
