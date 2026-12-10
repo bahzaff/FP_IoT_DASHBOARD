@@ -9,6 +9,7 @@ import {
 } from '../types/sensor';
 import { useSensorSession } from '../context/SensorSessionContext';
 import { parseAcquisitionCsvText } from '../utils/csvHelper';
+import { toDatasetRow } from '../utils/dataSource';
 import { generateTrainingDataset } from '../utils/sampleDataset';
 import { runSoilKnnClassification, runSoilRuleClassification } from '../utils/soilClassifier';
 import { CsvUploaderCard } from '../components/Classification/CsvUploaderCard';
@@ -65,74 +66,32 @@ export const ClassificationPage: React.FC = () => {
       loadRowsIntoState(
         transferredDataset.rows,
         transferredDataset.fileName,
-        `Menerima ${transferredDataset.rows.length} baris langsung dari halaman Live Monitoring.`
+        `Menerima ${transferredDataset.rows.length} baris langsung dari Catatan 20 sesi.`
       );
       clearTransferredDataset();
     }
   }, [transferredDataset, clearTransferredDataset]);
 
-  // Auto-load from Neon DB / recorded session if Page 2 is opened directly with no CSV yet
+  const loadStoredRows = () => {
+    const mapped = allRecordedRows.map(toDatasetRow);
+    const simulated = mapped.filter((r) => r.source === 'simulator').length;
+    loadRowsIntoState(
+      mapped,
+      `data_tersimpan_${mapped.length}baris.csv`,
+      `Memuat ${mapped.length} baris dari ${dbConnected ? 'database Neon' : 'browser ini'}${
+        simulated ? `, termasuk ${simulated} baris data simulator` : ''
+      }.`
+    );
+  };
+
+  // Buka halaman tanpa CSV: pakai data yang sudah terekam
   useEffect(() => {
-    if (!dataset && !transferredDataset && allRecordedRows.length > 0) {
-      const mapped = allRecordedRows.map((r) => ({
-        timestamp: r.timestamp,
-        session_code: r.session_code,
-        group_code: r.group_code,
-        phase: r.phase,
-        mq2: r.mq2,
-        mq3: r.mq3,
-        mq4: r.mq4,
-        mq8: r.mq8,
-        mq135: r.mq135,
-        ...(r.base_mq2 !== undefined
-          ? {
-              base_mq2: r.base_mq2,
-              base_mq3: r.base_mq3 ?? 0,
-              base_mq4: r.base_mq4 ?? 0,
-              base_mq8: r.base_mq8 ?? 0,
-              base_mq135: r.base_mq135 ?? 0,
-            }
-          : {}),
-      }));
-      loadRowsIntoState(
-        mapped,
-        `neon_db_sync_${mapped.length}baris.csv`,
-        `Otomatis memuat ${mapped.length} baris terbaru dari ${
-          dbConnected ? 'Neon PostgreSQL' : 'Penyimpanan Lokal'
-        }.`
-      );
-    }
+    if (!dataset && !transferredDataset && allRecordedRows.length > 0) loadStoredRows();
   }, [dataset, transferredDataset, allRecordedRows, dbConnected]);
 
   const handleLoadFromNeon = async () => {
     await refreshFromNeon();
-    if (allRecordedRows.length > 0) {
-      const mapped = allRecordedRows.map((r) => ({
-        timestamp: r.timestamp,
-        session_code: r.session_code,
-        group_code: r.group_code,
-        phase: r.phase,
-        mq2: r.mq2,
-        mq3: r.mq3,
-        mq4: r.mq4,
-        mq8: r.mq8,
-        mq135: r.mq135,
-        ...(r.base_mq2 !== undefined
-          ? {
-              base_mq2: r.base_mq2,
-              base_mq3: r.base_mq3 ?? 0,
-              base_mq4: r.base_mq4 ?? 0,
-              base_mq8: r.base_mq8 ?? 0,
-              base_mq135: r.base_mq135 ?? 0,
-            }
-          : {}),
-      }));
-      loadRowsIntoState(
-        mapped,
-        `neon_db_sync_${mapped.length}baris.csv`,
-        `Berhasil memuat ulang ${mapped.length} baris terbaru dari Neon PostgreSQL.`
-      );
-    }
+    if (allRecordedRows.length > 0) loadStoredRows();
   };
 
   const handleDatasetLoaded = (summary: CsvImportSummary) => {
@@ -153,7 +112,7 @@ export const ClassificationPage: React.FC = () => {
 
     if (!rowsToClassify.length) {
       setRunError(
-        'Tidak ada baris fase "sampling" pada CSV ini. Matikan filter fase sampling jika ingin mengklasifikasi semua baris.'
+        'Tidak ada baris fase "sampling" di data ini. Matikan centang "Hanya fase sampling" untuk memakai semua baris.'
       );
       return;
     }
@@ -177,6 +136,7 @@ export const ClassificationPage: React.FC = () => {
         );
         setResult(res);
       }
+      window.scrollTo(0, 0);
     } catch (err) {
       setRunError(err instanceof Error ? err.message : 'Gagal menjalankan klasifikasi.');
     }
@@ -184,6 +144,16 @@ export const ClassificationPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      {result && dataset && (
+        <ClassificationResultsView
+          result={result}
+          soilGroups={soilGroups}
+          sourceFileName={dataset.fileName}
+        >
+          <LocationComparisonSection rows={dataset.rows} soilGroups={soilGroups} />
+        </ClassificationResultsView>
+      )}
+
       <CsvUploaderCard
         dataset={dataset}
         onlySamplingPhase={onlySamplingPhase}
@@ -194,10 +164,6 @@ export const ClassificationPage: React.FC = () => {
         dbConnected={dbConnected}
         sourceBanner={sourceBanner}
       />
-
-      {dataset && (
-        <LocationComparisonSection rows={dataset.rows} soilGroups={soilGroups} />
-      )}
 
       <ClassifierConfigCard
         mode={mode}
@@ -220,14 +186,6 @@ export const ClassificationPage: React.FC = () => {
         onRun={handleRun}
         runError={runError}
       />
-
-      {result && dataset && (
-        <ClassificationResultsView
-          result={result}
-          soilGroups={soilGroups}
-          sourceFileName={dataset.fileName}
-        />
-      )}
     </div>
   );
 };
