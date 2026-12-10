@@ -6,14 +6,15 @@ Web Dashboard IoT untuk akuisisi data, monitoring *real-time*, perbandingan anta
 
 ## Anggota Kelompok
 
-| No | Nama Lengkap | NIM / NRP | Peran |
+| No | Nama Lengkap | NIM / NRP | 
 | :-: | :--- | :--- | :--- |
-| 1 | Barra Ahza Fakhrullah | 5027251023 | |
-| 2 | | | |
-| 3 | | | |
-| 4 | | | |
-| 5 | | | |
-| 6 | | | |
+| 1 | Barra Ahza Fakhrullah | 5027251023 | 
+| 2 | Anargya shafa setiyadi putra | 5027251081 | 
+| 3 | muhamad nasrulhaq  | 5027251117 | 
+| 4 | danish faeyza rusmawan | 5027251028 | 
+| 5 | Muhamad Sabilil Haq | 5027251041 | 
+| 6 | | | 
+| 7 | | | 
 
 ---
 
