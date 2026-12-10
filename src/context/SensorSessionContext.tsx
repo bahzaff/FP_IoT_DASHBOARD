@@ -11,6 +11,7 @@ import {
   ALL_SESSION_CODES,
   BaudRate,
   ConnectionMode,
+  DEFAULT_SOIL_GROUPS,
   ExperimentPhase,
   FiveSensorValues,
   getGroupFromSession,
@@ -37,6 +38,7 @@ import {
   formatLocalDate,
   parseIncomingJsonPayload,
 } from '../utils/csvHelper';
+import { rowIdFor, toDatasetRow } from '../utils/dataSource';
 import { SensorStabilityItem, useExperimentTimer } from '../hooks/useExperimentTimer';
 import { useSensorStream } from '../hooks/useSensorStream';
 
@@ -94,6 +96,7 @@ interface SensorSessionContextValue {
   setPreheatDurationSec: (s: number) => void;
   purgingTargetSec: number;
   setPurgingTargetSec: (s: number) => void;
+  warmedUp: boolean;
   startPreheating: (s?: number) => void;
   skipPreheating: () => void;
   startBaselinePhase: () => void;
@@ -177,15 +180,14 @@ function buildEmptyStats(): Record<SensorKey, SensorStatsItem> {
 }
 
 export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Theme (Dark Mode default)
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const saved = window.localStorage.getItem('aero-mq-theme');
-    return saved === 'light' ? 'light' : 'dark';
-  });
+  // Tema terang sebagai default (kunci baru, supaya default lama "dark" tidak terbawa)
+  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
+    window.localStorage.getItem('tanah-daun-theme') === 'dark' ? 'dark' : 'light'
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    window.localStorage.setItem('aero-mq-theme', theme);
+    window.localStorage.setItem('tanah-daun-theme', theme);
   }, [theme]);
 
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
@@ -203,9 +205,17 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   // Soil Groups & 12-Session Logbook
-  const [soilGroups, setSoilGroups] = useState<Record<SoilGroupCode, SoilGroupConfig>>(() =>
+  const [storedGroups, setSoilGroups] = useState<Record<SoilGroupCode, SoilGroupConfig>>(() =>
     acquisitionStorage.loadSoilGroups()
   );
+  // Warna lokasi selalu ikut tema, bukan warna lama yang tersimpan di browser / Neon
+  const soilGroups = useMemo(() => {
+    const next = { ...storedGroups };
+    for (const code of Object.keys(next) as SoilGroupCode[]) {
+      next[code] = { ...next[code], color: DEFAULT_SOIL_GROUPS[code].color };
+    }
+    return next;
+  }, [storedGroups]);
   const [logbook, setLogbook] = useState<SessionLogEntry[]>(() => acquisitionStorage.loadLogbook());
   const [activeSessionCode, setActiveSessionCodeState] = useState<SessionCode>(() =>
     acquisitionStorage.loadActiveSession()
@@ -404,7 +414,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       );
 
       setAlertMessage(
-        `Baseline Awal sesi ${code} terkunci (${buf.length} baris): MQ2=${locked.mq2}, MQ3=${locked.mq3}, MQ4=${locked.mq4}, MQ8=${locked.mq8}, MQ135=${locked.mq135}. Masukkan sampel tanah lalu mulai Fase 3 (Sampling).`
+        `Baseline sesi ${code} terkunci (${buf.length} baris). Masukkan sampel tanah lalu mulai Sampling.`
       );
     },
     []
@@ -426,9 +436,12 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
     setAlertMessage(
-      `Fase Sampling sesi ${code} selesai (${count} baris terekam, Selesai ${endTime}). Keluarkan sampel tanah lalu jalankan Fase 4 (Purging).`
+      `Sampling sesi ${code} selesai: ${count} baris, pukul ${endTime}. Keluarkan sampel tanah, lalu bersihkan chamber.`
     );
   }, []);
+
+  // Heater sensor tetap hangat antar sesi selama koneksi yang sama
+  const [warmedUp, setWarmedUp] = useState<boolean>(false);
 
   // 4-Phase Experiment Timer
   const timer = useExperimentTimer({
@@ -436,7 +449,8 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     lockedBaseline: activeLogEntry.baseline,
     onPhaseTimerComplete: (finishedPhase) => {
       if (finishedPhase === 'preheating') {
-        setAlertMessage('Pre-heating selesai! Heater sensor MQ siap untuk Fase 2 (Baseline 30 detik).');
+        setWarmedUp(true);
+        setAlertMessage('Pemanasan selesai. Lanjut ke langkah 3: Baseline.');
       } else if (finishedPhase === 'baseline') {
         lockBaselineFromBuffer(activeSessionRef.current);
       } else if (finishedPhase === 'sampling') {
@@ -515,7 +529,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       setCurrentValues(vals);
 
       const row: SensorReadingRow = {
-        id: `rd-${sessionCode}-${Date.now()}-${seqRef.current}`,
+        id: rowIdFor(source, sessionCode, seqRef.current),
         timestamp: parsed.timestamp,
         timeLabel: parsed.timeLabel,
         session_code: sessionCode,
@@ -618,8 +632,38 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     onError: (msg) => setAlertMessage(msg),
   });
 
+  // Ganti/putus koneksi: hentikan fase dan buang data live lama (jangan campur sumber)
+  useEffect(() => {
+    timer.stopPhase();
+    setWarmedUp(false);
+    setCurrentValues(null);
+    setLiveWindow([]);
+    setSensorStats(buildEmptyStats());
+  }, [stream.connectionMode]);
+
+  // Fase tidak boleh jalan tanpa sumber data yang dipilih sadar oleh pengguna
+  const requireConnection = useCallback(() => {
+    if (stream.connectionMode !== 'disconnected') return true;
+    setAlertMessage('Alat belum terhubung. Hubungkan alat, atau pilih Simulator di langkah 1.');
+    return false;
+  }, [stream.connectionMode]);
+
+  const startPreheating = useCallback(
+    (customSec?: number) => {
+      if (requireConnection()) timer.startPreheating(customSec);
+    },
+    [requireConnection, timer]
+  );
+
+  const skipPreheating = useCallback(() => {
+    if (!requireConnection()) return;
+    timer.skipPreheating();
+    setWarmedUp(true);
+  }, [requireConnection, timer]);
+
   // Guided Phase Starters
   const startBaselinePhase = useCallback(() => {
+    if (!requireConnection()) return;
     baselineBufferRef.current = [];
     setLogbook((prev) =>
       prev.map((e) =>
@@ -629,9 +673,10 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
     timer.startBaseline();
-  }, [activeSessionCode, timer]);
+  }, [activeSessionCode, timer, requireConnection]);
 
   const startSamplingPhase = useCallback(() => {
+    if (!requireConnection()) return;
     const startNow = formatClockTime(new Date());
     const today = formatLocalDate(new Date());
     // Clear previous sampling rows of this session if user is re-running it
@@ -660,13 +705,13 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
     timer.startSampling();
-  }, [activeSessionCode, timer]);
+  }, [activeSessionCode, timer, requireConnection]);
 
   const startPurgingPhase = useCallback(
     (customSec?: number) => {
-      timer.startPurging(customSec);
+      if (requireConnection()) timer.startPurging(customSec);
     },
-    [timer]
+    [timer, requireConnection]
   );
 
   const goToNextSession = useCallback(() => {
@@ -675,7 +720,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     timer.stopPhase();
     setActiveSessionCode(nextCode);
     setSensorStats(buildEmptyStats());
-    setAlertMessage(`Beralih ke sesi berikutnya: ${nextCode} (${soilGroups[getGroupFromSession(nextCode)].name}).`);
+    setAlertMessage(`Sekarang sesi ${nextCode} (${soilGroups[getGroupFromSession(nextCode)].name}).`);
   }, [activeSessionCode, timer, setActiveSessionCode, soilGroups]);
 
   const updateSessionMeta = useCallback(
@@ -731,7 +776,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     samplingCountRef.current = 0;
     baselineBufferRef.current = [];
     setLogbook(createInitialLogbook(acquisitionStorage.loadDefaultLocation()));
-    setAlertMessage('Seluruh data akuisisi 20 sesi telah direset.');
+    setAlertMessage('Data 20 sesi sudah dihapus.');
   }, [timer]);
 
   // Exports & Page 2 Transfer
@@ -751,29 +796,11 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const sendToClassification = useCallback(() => {
     const source = allRecordedRows.length > 0 ? allRecordedRows : liveWindow;
     if (!source.length) {
-      setAlertMessage('Belum ada data akuisisi untuk dikirim ke halaman Data Classification.');
+      setAlertMessage('Belum ada data akuisisi untuk dikirim ke halaman Klasifikasi.');
       return false;
     }
-    const rows = source.map((r) => ({
-      timestamp: r.timestamp,
-      session_code: r.session_code,
-      group_code: r.group_code,
-      phase: r.phase,
-      mq2: r.mq2,
-      mq3: r.mq3,
-      mq4: r.mq4,
-      mq8: r.mq8,
-      mq135: r.mq135,
-      ...(r.base_mq2 !== undefined
-        ? {
-            base_mq2: r.base_mq2,
-            base_mq3: r.base_mq3 ?? 0,
-            base_mq4: r.base_mq4 ?? 0,
-            base_mq8: r.base_mq8 ?? 0,
-            base_mq135: r.base_mq135 ?? 0,
-          }
-        : {}),
-    }));
+    const rows = source.map(toDatasetRow);
+
     setTransferredDataset({
       fileName: `akuisisi_tanah_${rows.length}baris.csv`,
       rows,
@@ -851,8 +878,9 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     setPreheatDurationSec: timer.setPreheatDurationSec,
     purgingTargetSec: timer.purgingTargetSec,
     setPurgingTargetSec: timer.setPurgingTargetSec,
-    startPreheating: timer.startPreheating,
-    skipPreheating: timer.skipPreheating,
+    warmedUp,
+    startPreheating,
+    skipPreheating,
     startBaselinePhase,
     startSamplingPhase,
     startPurgingPhase,

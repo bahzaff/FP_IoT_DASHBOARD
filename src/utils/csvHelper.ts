@@ -8,6 +8,7 @@ import {
   SoilGroupCode,
   SoilGroupConfig,
 } from '../types/sensor';
+import { rowSource } from './dataSource';
 
 /**
  * Formats local timestamp as "YYYY-MM-DDTHH:mm:ss" (jam lokal, bukan UTC)
@@ -178,6 +179,7 @@ export function exportDatasetCsv(
     base_mq4: r.base_mq4 ?? '',
     base_mq8: r.base_mq8 ?? '',
     base_mq135: r.base_mq135 ?? '',
+    source: rowSource(r.id),
   }));
   const stamp = formatLocalIsoTimestamp().replace(/[:]/g, '-');
   downloadGenericCsv(`dataset_tanah_mq_${stamp}.csv`, formatted);
