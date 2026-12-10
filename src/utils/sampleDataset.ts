@@ -1,0 +1,128 @@
+import {
+  ALL_SESSION_CODES,
+  FiveSensorValues,
+  getGroupFromSession,
+  SoilGroupCode,
+} from '../types/sensor';
+import { formatLocalIsoTimestamp } from './csvHelper';
+
+/**
+ * Calibrated realistic 5-sensor gas profiles for the 4 soil groups (G0–G3)
+ */
+export const SOIL_GROUP_PROFILES: Record<
+  SoilGroupCode,
+  { baseline: FiveSensorValues; target: FiveSensorValues; spread: FiveSensorValues }
+> = {
+  G0: {
+    // Tanah Kering: Semua sensor rendah (baseline, tidak ada penguraian)
+    baseline: { mq2: 118, mq3: 110, mq4: 105, mq8: 115, mq135: 225 },
+    target: { mq2: 124, mq3: 116, mq4: 109, mq8: 119, mq135: 242 },
+    spread: { mq2: 9, mq3: 8, mq4: 7, mq8: 8, mq135: 14 },
+  },
+  G1: {
+    // Tanah Mengurai: MQ-3 tinggi & MQ-135 sedang-tinggi (penguraian organik/kompos)
+    baseline: { mq2: 120, mq3: 112, mq4: 106, mq8: 116, mq135: 228 },
+    target: { mq2: 175, mq3: 485, mq4: 152, mq8: 165, mq135: 445 },
+    spread: { mq2: 16, mq3: 34, mq4: 14, mq8: 16, mq135: 28 },
+  },
+  G2: {
+    // Tanah Subur: MQ-135 sedang-tinggi, MQ-2/3/4/8 rendah (matang & sehat)
+    baseline: { mq2: 119, mq3: 111, mq4: 105, mq8: 114, mq135: 224 },
+    target: { mq2: 134, mq3: 142, mq4: 118, mq8: 126, mq135: 465 },
+    spread: { mq2: 11, mq3: 14, mq4: 10, mq8: 11, mq135: 30 },
+  },
+  G3: {
+    // Tanah Rusak: MQ-4, MQ-8, & MQ-2 tinggi, MQ-135 ikut naik (anaerobik/membusuk)
+    baseline: { mq2: 121, mq3: 113, mq4: 108, mq8: 117, mq135: 230 },
+    target: { mq2: 505, mq3: 305, mq4: 565, mq8: 530, mq135: 575 },
+    spread: { mq2: 35, mq3: 24, mq4: 38, mq8: 36, mq135: 34 },
+  },
+};
+
+// Deterministic pseudo-random helper so 1,080-row sample dataset is reproducible & clean
+function seededNoise(seed: number): number {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  const frac = x - Math.floor(x);
+  return (frac - 0.5) * 2; // [-1, 1]
+}
+
+/**
+ * Generates exact 1,800 sampling rows (20 sessions G0_U1..G3_U5 × 90 rows @ 2s interval)
+ */
+export function generateSample1080Dataset(): Record<string, string | number>[] {
+  const rows: Record<string, string | number>[] = [];
+  const startDay = new Date();
+  startDay.setHours(8, 0, 0, 0);
+
+  ALL_SESSION_CODES.forEach((sessionCode, sIdx) => {
+    const groupCode = getGroupFromSession(sessionCode);
+    const profile = SOIL_GROUP_PROFILES[groupCode];
+    const repetitionOffset = ((sIdx % 5) - 2) * 6; // natural variance across U1..U5
+
+    // Each session separated by 10 minutes in simulated lab schedule
+    const sessionStartMs = startDay.getTime() + sIdx * 10 * 60 * 1000;
+
+    for (let i = 0; i < 90; i++) {
+      const ts = formatLocalIsoTimestamp(new Date(sessionStartMs + i * 2000));
+      // Realistic gas chamber response curve: settles quickly over first 10 readings then stabilizes
+      const ramp = 0.72 + 0.28 * (1 - Math.exp(-i / 10));
+      const seedBase = sIdx * 1000 + i * 7;
+
+      const calc = (base: number, target: number, spread: number, offsetIdx: number) => {
+        const val =
+          base +
+          (target - base) * ramp +
+          repetitionOffset +
+          seededNoise(seedBase + offsetIdx) * spread;
+        return Math.max(40, Math.min(1023, Math.round(val)));
+      };
+
+      rows.push({
+        timestamp: ts,
+        session_code: sessionCode,
+        group_code: groupCode,
+        phase: 'sampling',
+        mq2: calc(profile.baseline.mq2, profile.target.mq2, profile.spread.mq2, 1),
+        mq3: calc(profile.baseline.mq3, profile.target.mq3, profile.spread.mq3, 2),
+        mq4: calc(profile.baseline.mq4, profile.target.mq4, profile.spread.mq4, 3),
+        mq8: calc(profile.baseline.mq8, profile.target.mq8, profile.spread.mq8, 4),
+        mq135: calc(profile.baseline.mq135, profile.target.mq135, profile.spread.mq135, 5),
+        base_mq2: profile.baseline.mq2,
+        base_mq3: profile.baseline.mq3,
+        base_mq4: profile.baseline.mq4,
+        base_mq8: profile.baseline.mq8,
+        base_mq135: profile.baseline.mq135,
+      });
+    }
+  });
+
+  return rows;
+}
+
+/**
+ * Generates a balanced 160-row labeled training dataset (40 per class G0–G3) for Client-Side KNN
+ */
+export function generateTrainingDataset(): Record<string, string | number>[] {
+  const rows: Record<string, string | number>[] = [];
+  const groups: SoilGroupCode[] = ['G0', 'G1', 'G2', 'G3'];
+
+  groups.forEach((g, gIdx) => {
+    const p = SOIL_GROUP_PROFILES[g];
+    for (let i = 0; i < 40; i++) {
+      const seed = gIdx * 500 + i * 13 + 99;
+      const sampleVal = (target: number, spread: number, k: number) =>
+        Math.max(40, Math.min(1023, Math.round(target + seededNoise(seed + k) * spread * 1.15)));
+
+      rows.push({
+        mq2: sampleVal(p.target.mq2, p.spread.mq2, 1),
+        mq3: sampleVal(p.target.mq3, p.spread.mq3, 2),
+        mq4: sampleVal(p.target.mq4, p.spread.mq4, 3),
+        mq8: sampleVal(p.target.mq8, p.spread.mq8, 4),
+        mq135: sampleVal(p.target.mq135, p.spread.mq135, 5),
+        label: g,
+      });
+    }
+  });
+
+  return rows;
+}

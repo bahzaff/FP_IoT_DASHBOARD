@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Signature Handle-inspired warm charcoal -> bronze/amber spotlight hero */
+.hero-glow {
+  background-color: #141312;
+  background-image:
+    radial-gradient(ellipse 58% 72% at 62% 72%, rgba(217, 152, 74, 0.48) 0%, rgba(154, 96, 42, 0.24) 38%, rgba(20, 19, 18, 0) 76%),
+    radial-gradient(ellipse 46% 60% at 36% 42%, rgba(180, 114, 62, 0.25) 0%, rgba(20, 19, 18, 0) 70%),
+    linear-gradient(180deg, #121110 0%, #191614 60%, #1d1915 100%);
+}
+
+/* Dot-matrix KPI digit polish */
+.dot-digits {
+  font-family: 'DotGothic16', monospace;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.45);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(249, 115, 22, 0.6);
+}
