@@ -8,7 +8,7 @@ Web Dashboard IoT untuk akuisisi data, monitoring *real-time*, perbandingan anta
 
 | No | Nama Lengkap | NIM / NRP | Peran |
 | :-: | :--- | :--- | :--- |
-| 1 | | | |
+| 1 | Barra Ahza Fakhrullah | 5027251023 | |
 | 2 | | | |
 | 3 | | | |
 | 4 | | | |
