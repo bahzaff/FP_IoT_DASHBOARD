@@ -282,17 +282,25 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
           ...prev,
           [code]: {
             ...prev[code],
-            name: name.trim() || prev[code].name,
+            name,
             description: description !== undefined ? description : prev[code].description,
           },
         };
         acquisitionStorage.saveSoilGroups(next);
-        void acquisitionStorage.pushGroupsToNeon(next);
         return next;
       });
     },
     []
   );
+
+  // Debounced sync of soilGroups to Neon DB when edited
+  useEffect(() => {
+    if (!dbConnected || !hasHydratedNeonRef.current) return;
+    const t = window.setTimeout(() => {
+      void acquisitionStorage.pushGroupsToNeon(soilGroups);
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [soilGroups, dbConnected]);
 
   const resetSoilGroups = useCallback(() => {
     window.localStorage.removeItem('soil_locations_v2');
