@@ -61,6 +61,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
 
   const timeSeriesByCondition = useMemo(() => {
     const groups: Record<SoilConditionCode, { x: number; y: number; session: string }[]> = {
+      KERING: [],
       SUBUR: [],
       TERCEMAR: [],
       RUSAK: [],
@@ -208,8 +209,8 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </section>
       )}
 
-      {/* 1. Summary KPI Cards (Total + 3 Kondisi Tanah) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* 1. Summary KPI Cards (Total + 4 Kondisi Tanah) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col justify-between">
           <div className="text-xs font-semibold text-muted">
             Total Baris Diproses

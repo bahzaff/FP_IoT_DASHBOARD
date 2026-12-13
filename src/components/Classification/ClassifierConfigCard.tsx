@@ -145,8 +145,8 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
           <span className="ml-2 font-normal text-muted">arti tiap kelas, ambang, pengaturan KNN</span>
         </summary>
         <div className="mt-4 space-y-5">
-      {/* 3 Soil Condition Classes Legend (Independent from G0-G3 Location Names) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+      {/* 4 Soil Condition Classes Legend (Independent from G0-G3 Location Names) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
         {SOIL_CONDITION_CODES.map((code) => {
           const cond = SOIL_CONDITIONS[code];
           return (
@@ -251,7 +251,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
               <span className="text-[10px] text-muted block">
-                Parameter utama Tanah Normal / Subur (CO₂/NH₃ biologis)
+                Ambang Subur (di bawah ini &amp; tanpa gas → Tanah Kering)
               </span>
             </div>
 
@@ -281,7 +281,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2 rounded-2xl bg-inset border border-line p-4 space-y-3">
             <div className="text-xs font-bold text-ink">
-              Dataset Training Referensi KNN (3 Kondisi Tanah)
+              Dataset Training Referensi KNN (4 Kondisi Tanah)
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -292,7 +292,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                     : 'bg-panel border-line text-ink'
                 }`}
               >
-                Training Bawaan (150 baris: Subur / Tercemar / Rusak)
+                Training Bawaan (160 baris: Kering / Subur / Tercemar / Rusak)
               </button>
               <button
                 onClick={() => trainInputRef.current?.click()}

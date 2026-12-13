@@ -100,12 +100,13 @@ export function generateSample1080Dataset(): Record<string, string | number>[] {
 }
 
 /**
- * Generates a balanced 150-row labeled training dataset (50 per class: SUBUR, TERCEMAR, RUSAK)
+ * Generates a balanced 160-row labeled training dataset (40 per class: KERING, SUBUR, TERCEMAR, RUSAK)
  * using realistic Baseline + Sampling columns so KNN works accurately in Delta-Baseline mode.
  */
 export function generateTrainingDataset(): Record<string, string | number>[] {
   const rows: Record<string, string | number>[] = [];
-  const specs: { code: SoilGroupCode; label: 'SUBUR' | 'TERCEMAR' | 'RUSAK' }[] = [
+  const specs: { code: SoilGroupCode; label: 'KERING' | 'SUBUR' | 'TERCEMAR' | 'RUSAK' }[] = [
+    { code: 'G0', label: 'KERING' },
     { code: 'G2', label: 'SUBUR' },
     { code: 'G1', label: 'TERCEMAR' },
     { code: 'G3', label: 'RUSAK' },
@@ -113,7 +114,7 @@ export function generateTrainingDataset(): Record<string, string | number>[] {
 
   specs.forEach((spec, sIdx) => {
     const p = SOIL_GROUP_PROFILES[spec.code];
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 40; i++) {
       const seed = sIdx * 500 + i * 13 + 99;
       const sampleVal = (target: number, spread: number, k: number) =>
         Math.max(40, Math.min(1023, Math.round(target + seededNoise(seed + k) * spread * 1.1)));

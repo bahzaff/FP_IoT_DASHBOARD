@@ -168,9 +168,10 @@ export interface SensorStatsItem {
 // Classification types
 export type ClassificationMode = 'rule' | 'knn';
 
-export type SoilConditionCode = 'SUBUR' | 'TERCEMAR' | 'RUSAK';
+export type SoilConditionCode = 'KERING' | 'SUBUR' | 'TERCEMAR' | 'RUSAK';
 
 export const SOIL_CONDITION_CODES: SoilConditionCode[] = [
+  'KERING',
   'SUBUR',
   'TERCEMAR',
   'RUSAK',
@@ -184,10 +185,16 @@ export interface SoilConditionMeta {
 }
 
 export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
+  KERING: {
+    code: 'KERING',
+    name: 'Tanah Kering',
+    description: 'Semua sensor utama sangat dekat baseline (Δ MQ-135 < 15, tanpa gas alkohol/metana — minim aktivitas biologis).',
+    color: 'var(--kelas-kering)',
+  },
   SUBUR: {
     code: 'SUBUR',
     name: 'Tanah Normal / Subur',
-    description: 'Parameter utama MQ-135 bagus/stabil, sementara selisih MQ-3 (alkohol) dan MQ-4 (metana) tetap rendah.',
+    description: 'Parameter utama MQ-135 naik sehat dari baseline (aktivitas biologis), sementara MQ-3 (alkohol) dan MQ-4 (metana) tetap rendah.',
     color: 'var(--kelas-subur)',
   },
   TERCEMAR: {
@@ -216,7 +223,7 @@ export const DEFAULT_DELTA_RULE_THRESHOLDS: SoilRuleThresholds = {
   useDeltaBaseline: true,
   methaneMq4Threshold: 80,
   alcoholMq3Threshold: 80,
-  normalMq135Target: 20,
+  normalMq135Target: 15,
   mq2ValidatorThreshold: 50,
 };
 
@@ -281,6 +288,7 @@ export interface SensorProfileRow {
 export interface ConditionProfileRow {
   sensor: string;
   sensorKey: SensorKey;
+  KERING: number;
   SUBUR: number;
   TERCEMAR: number;
   RUSAK: number;

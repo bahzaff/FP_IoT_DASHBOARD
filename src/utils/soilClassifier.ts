@@ -21,6 +21,7 @@ import {
 
 function computeConditionProfiles(rows: ClassifiedSoilRow[]): ConditionProfileRow[] {
   const buckets: Record<SoilConditionCode, ClassifiedSoilRow[]> = {
+    KERING: [],
     SUBUR: [],
     TERCEMAR: [],
     RUSAK: [],
@@ -41,6 +42,7 @@ function computeConditionProfiles(rows: ClassifiedSoilRow[]): ConditionProfileRo
     return {
       sensor: SENSOR_META[key].label,
       sensorKey: key,
+      KERING: avgOf('KERING'),
       SUBUR: avgOf('SUBUR'),
       TERCEMAR: avgOf('TERCEMAR'),
       RUSAK: avgOf('RUSAK'),
@@ -201,6 +203,7 @@ function computeLocationDiagnoses(
     }
 
     const counts: Record<SoilConditionCode, number> = {
+      KERING: 0,
       SUBUR: 0,
       TERCEMAR: 0,
       RUSAK: 0,
@@ -231,8 +234,10 @@ function computeLocationDiagnoses(
       reasonSummary = `Gap metana MQ-4 tinggi (${fmtD(sensorDeltas.mq4)} vs baseline) → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
     } else if (domCode === 'TERCEMAR') {
       reasonSummary = `Gap alkohol/VOC MQ-3 tinggi (${fmtD(sensorDeltas.mq3)} vs baseline) → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
+    } else if (domCode === 'KERING') {
+      reasonSummary = `Semua sensor sangat dekat baseline (Δ MQ-135 ${fmtD(sensorDeltas.mq135)}, MQ-3 ${fmtD(sensorDeltas.mq3)}, MQ-4 ${fmtD(sensorDeltas.mq4)}) — minim aktivitas biologis → ${condMeta.name}.`;
     } else {
-      reasonSummary = `MQ-135 stabil (${fmtD(sensorDeltas.mq135)} vs baseline), gap MQ-3 (${fmtD(sensorDeltas.mq3)}) & MQ-4 (${fmtD(sensorDeltas.mq4)}) rendah → ${condMeta.name}.`;
+      reasonSummary = `MQ-135 aktif sehat (${fmtD(sensorDeltas.mq135)} vs baseline), sementara gap MQ-3 (${fmtD(sensorDeltas.mq3)}) & MQ-4 (${fmtD(sensorDeltas.mq4)}) rendah → ${condMeta.name}.`;
     }
 
     diagnoses.push({
@@ -424,11 +429,17 @@ export function runSoilRuleClassification(
       }
 
       mq2ValidatorLabel = isMq2Elevated ? 'Tervalidasi MQ-2' : 'MQ-2 Rendah';
-    } else {
-      // Parameter utama MQ-135 (Tanah Normal / Subur)
+    } else if (v135 >= thresholds.normalMq135Target) {
+      // Parameter utama MQ-135 naik sehat dari baseline -> Tanah Normal / Subur
       code = 'SUBUR';
-      const mq135Ok = v135 >= thresholds.normalMq135Target;
-      confidence = mq135Ok ? 91 : 84;
+      const marginBoost = Math.min(8, Math.max(0, (v135 - thresholds.normalMq135Target) / 5));
+      confidence = 87 + marginBoost;
+      mq2ValidatorLabel = isMq2Elevated ? 'MQ-2 Naik (Validator)' : 'Normal';
+    } else {
+      // Semua sensor utama dekat baseline (MQ-135 < target, MQ-3 & MQ-4 rendah) -> Tanah Kering
+      code = 'KERING';
+      const closeness = Math.max(0, thresholds.normalMq135Target - Math.max(0, v135));
+      confidence = 85 + Math.min(10, closeness * 0.8);
       mq2ValidatorLabel = isMq2Elevated ? 'MQ-2 Naik (Validator)' : 'Normal';
     }
 
@@ -473,6 +484,9 @@ function normalizeLabelToConditionCode(rawLabel: string): SoilConditionCode {
   }
   if (upper.startsWith('G1') || upper.includes('TERCEMAR') || upper.includes('ALKOHOL') || upper.includes('MENGURAI')) {
     return 'TERCEMAR';
+  }
+  if (upper.startsWith('G0') || upper.includes('KERING') || upper.includes('KOSONG')) {
+    return 'KERING';
   }
   return 'SUBUR';
 }
@@ -600,6 +614,7 @@ export function runSoilKnnClassification(
     const nearest = dists.slice(0, effK);
 
     const voteWeights: Record<SoilConditionCode, number> = {
+      KERING: 0,
       SUBUR: 0,
       TERCEMAR: 0,
       RUSAK: 0,
@@ -623,7 +638,7 @@ export function runSoilKnnClassification(
     const confidence = Math.min(100, Math.round((bestW / (totalW || 1)) * 1000) / 10);
     const isMq2Elevated = delta.mq2 >= 50;
     const mq2ValidatorLabel =
-      bestCode === 'SUBUR'
+      bestCode === 'SUBUR' || bestCode === 'KERING'
         ? isMq2Elevated
           ? 'MQ-2 Naik (Validator)'
           : 'Normal'
