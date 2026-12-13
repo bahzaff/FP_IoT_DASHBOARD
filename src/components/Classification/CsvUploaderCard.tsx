@@ -76,23 +76,23 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
   const previewRows = activeRows.slice(0, 10);
 
   return (
-    <section className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 space-y-4">
+    <section className="rounded-2xl bg-panel border border-line p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-brand-500" />
-            <span>1. CSV Input & Persiapan Data Tanah</span>
+          <h2 className="text-base font-bold text-ink flex items-center gap-2">
+            <FileSpreadsheet className="h-4 w-4 text-leaf" />
+            <span>1. Pilih data</span>
           </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-muted">
             Kolom standar: <code className="font-mono">timestamp, session_code, phase, mq2, mq3, mq4, mq8, mq135</code>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onLoadFromNeon && (dbConnected || neonRowCount > 0) && (
+          {onLoadFromNeon && dbConnected && (
             <button
               onClick={onLoadFromNeon}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-leaf hover:bg-leaf/90 text-onleaf text-xs font-bold transition-all"
             >
               <Database className="h-3.5 w-3.5" />
               <span>Muat dari Neon DB ({neonRowCount} baris)</span>
@@ -101,23 +101,23 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
 
           <button
             onClick={handleLoadSample1080}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-glow transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-leaf hover:bg-leaf/90 text-onleaf text-xs font-bold transition-all"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Load Sample Dataset (1.800 baris G0–G3)</span>
+            <span>Pakai data contoh (1.800 baris)</span>
           </button>
         </div>
       </div>
 
       {sourceBanner && (
-        <div className="flex items-center gap-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+        <div className="flex items-center gap-2 rounded-2xl bg-leaf/10 border border-leaf/25 px-4 py-2.5 text-xs text-leaf">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{sourceBanner}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-2xl bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-600 dark:text-rose-300">
+        <div className="flex items-center gap-2 rounded-2xl bg-danger/10 border border-danger/30 px-4 py-2.5 text-xs text-danger">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -134,8 +134,8 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
         onClick={() => fileInputRef.current?.click()}
         className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
           isDragging
-            ? 'border-brand-500 bg-brand-500/10'
-            : 'border-zinc-300 dark:border-zinc-700 hover:border-brand-500/60 bg-zinc-50/70 dark:bg-zinc-900/40'
+            ? 'border-leaf bg-leaf/10'
+            : 'border-line hover:border-leaf/60 bg-inset'
         }`}
       >
         <input
@@ -149,15 +149,15 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
           }}
           className="hidden"
         />
-        <div className="mx-auto h-11 w-11 rounded-2xl bg-brand-500/12 text-brand-500 flex items-center justify-center mb-2.5">
+        <div className="mx-auto h-11 w-11 rounded-2xl bg-leaf/12 text-leaf flex items-center justify-center mb-2.5">
           <UploadCloud className="h-5 w-5" />
         </div>
-        <div className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-          Seret & lepas file <code className="font-mono text-brand-500">.csv</code> hasil akuisisi
+        <div className="text-sm font-semibold text-ink">
+          Seret & lepas file <code className="font-mono text-leaf">.csv</code> hasil akuisisi
           di sini, atau klik untuk unggah
         </div>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-          Atau klik tombol <strong>Send to Classification</strong> dari halaman Live Monitoring.
+        <p className="text-xs text-muted mt-1">
+          Atau klik tombol <strong>Klasifikasikan data ini</strong> di halaman Catatan 20 sesi.
         </p>
       </div>
 
@@ -166,47 +166,41 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
         <div className="space-y-4 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-semibold">
-                <Database className="h-3.5 w-3.5 text-brand-500" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-inset border border-line font-semibold">
+                <Database className="h-3.5 w-3.5 text-leaf" />
                 {dataset.fileName}
               </span>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-mono font-semibold">
+              <span className="px-3 py-1 rounded-full bg-leaf/12 text-leaf font-mono font-semibold">
                 {activeRows.length} baris siap diklasifikasi
               </span>
               {dataset.missingCellsHandled > 0 && (
-                <span className="px-3 py-1 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 font-mono font-semibold">
-                  {dataset.missingCellsHandled} missing values diimputasi
+                <span className="px-3 py-1 rounded-full bg-warn/12 text-warn font-mono font-semibold">
+                  {dataset.missingCellsHandled} nilai kosong diisi rata-rata
                 </span>
               )}
             </div>
 
             {dataset.hasPhaseColumn && (
-              <label className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-700 dark:text-zinc-200 cursor-pointer select-none">
-                <Filter className="h-3.5 w-3.5 text-brand-500" />
+              <label className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-inset border border-line text-xs font-semibold text-ink cursor-pointer select-none">
+                <Filter className="h-3.5 w-3.5 text-leaf" />
                 <input
                   type="checkbox"
                   checked={onlySamplingPhase}
                   onChange={(e) => onOnlySamplingPhaseChange(e.target.checked)}
-                  className="rounded accent-brand-500"
+                  className="rounded accent-leaf"
                 />
                 <span>Hanya fase &quot;sampling&quot; ({dataset.samplingRowsCount} baris)</span>
               </label>
             )}
           </div>
 
-          {/* 10-Row Preview Table */}
-          <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 overflow-hidden">
-            <div className="px-4 py-2 bg-zinc-50 dark:bg-zinc-900/80 border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between text-xs">
-              <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                Preview Data (10 baris pertama)
-              </span>
-              <span className="font-mono text-zinc-400">
-                Total: {activeRows.length} / {dataset.totalRows} baris
-              </span>
-            </div>
+          <details className="rounded-2xl border border-line overflow-hidden">
+            <summary className="cursor-pointer px-4 py-2 text-xs font-semibold">
+              Lihat 10 baris pertama ({activeRows.length} dari {dataset.totalRows} baris)
+            </summary>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-zinc-50/60 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 font-mono">
+                <thead className="bg-inset text-muted font-mono">
                   <tr>
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">timestamp</th>
@@ -219,12 +213,12 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
                     <th className="px-3 py-2">mq135</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70 font-mono">
+                <tbody className="divide-y divide-line font-mono">
                   {previewRows.map((row, i) => (
-                    <tr key={i} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
-                      <td className="px-3 py-1.5 text-zinc-400">{i + 1}</td>
+                    <tr key={i} className="hover:bg-inset">
+                      <td className="px-3 py-1.5 text-muted">{i + 1}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap">{String(row.timestamp ?? '')}</td>
-                      <td className="px-3 py-1.5 whitespace-nowrap font-bold text-brand-500">
+                      <td className="px-3 py-1.5 whitespace-nowrap font-bold text-leaf">
                         {String(row.session_code ?? '')}
                       </td>
                       <td className="px-3 py-1.5 whitespace-nowrap">{String(row.phase ?? '')}</td>
@@ -238,7 +232,7 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
                 </tbody>
               </table>
             </div>
-          </div>
+          </details>
         </div>
       )}
     </section>

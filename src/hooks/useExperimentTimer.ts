@@ -36,6 +36,8 @@ export function useExperimentTimer({
 
   const [remainingSec, setRemainingSec] = useState<number>(0);
   const [purgingElapsedSec, setPurgingElapsedSec] = useState<number>(0);
+  // Baseline dan Sampling tidak punya batas waktu: berhenti di target baris, layar menampilkan stopwatch
+  const [recordElapsedSec, setRecordElapsedSec] = useState<number>(0);
 
   const phaseRef = useRef(phase);
   const onCompleteRef = useRef(onPhaseTimerComplete);
@@ -52,6 +54,12 @@ export function useExperimentTimer({
     if (!isRunning || phase === 'idle') return;
 
     const id = window.setInterval(() => {
+      if (phaseRef.current === 'sampling' || phaseRef.current === 'baseline') {
+        // Stopwatch naik; fase diakhiri oleh hitungan baris, bukan waktu
+        setRecordElapsedSec((prev) => prev + 1);
+        return;
+      }
+
       if (phaseRef.current === 'purging') {
         setPurgingElapsedSec((prev) => {
           const next = prev + 1;
@@ -93,15 +101,18 @@ export function useExperimentTimer({
     setIsRunning(false);
   }, []);
 
-  const startBaseline = useCallback(() => {
+  // keepElapsed = true saat melanjutkan, supaya stopwatch tidak kembali ke 0
+  const startBaseline = useCallback((keepElapsed = false) => {
     setPhase('baseline');
-    setRemainingSec(30); // Exact 30 seconds -> 15 rows @ 2s
+    setRemainingSec(0); // Tanpa batas waktu: berhenti saat 15 baris terkumpul
+    if (!keepElapsed) setRecordElapsedSec(0);
     setIsRunning(true);
   }, []);
 
-  const startSampling = useCallback(() => {
+  const startSampling = useCallback((keepElapsed = false) => {
     setPhase('sampling');
-    setRemainingSec(180); // Exact 180 seconds (3 min) -> 90 rows @ 2s
+    setRemainingSec(0); // Tanpa batas waktu: berhenti saat 45 baris terkumpul
+    if (!keepElapsed) setRecordElapsedSec(0);
     setIsRunning(true);
   }, []);
 
@@ -175,6 +186,8 @@ export function useExperimentTimer({
     isRunning,
     remainingSec,
     formattedRemaining: formatCountdown(remainingSec),
+    recordElapsedSec,
+    formattedRecordElapsed: formatCountdown(recordElapsedSec),
     purgingElapsedSec,
     preheatDurationSec,
     setPreheatDurationSec,

@@ -16,24 +16,24 @@ export const SoilGroupConfigModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-[#17171b] border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+      <div className="w-full max-w-xl rounded-2xl bg-panel border border-line overflow-hidden">
+        <div className="px-6 py-4 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-brand-500/15 text-brand-500 flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-leaf/15 text-leaf flex items-center justify-center">
               <Sliders className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+              <h2 className="text-base font-bold text-ink">
                 Konfigurasi 4 Tempat / Lokasi Sampel (G0 – G3)
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted">
                 Ubah nama tempat pengambilan sampel tanah sesuai lokasi penelitian kamu
               </p>
             </div>
           </div>
           <button
             onClick={() => setIsGroupConfigOpen(false)}
-            className="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="p-2 rounded-xl text-muted hover:bg-inset"
           >
             <X className="h-5 w-5" />
           </button>
@@ -45,11 +45,11 @@ export const SoilGroupConfigModal: React.FC = () => {
             return (
               <div
                 key={code}
-                className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-2"
+                className="rounded-2xl bg-inset border border-line p-3.5 space-y-2"
               >
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold text-white"
+                    className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold text-panel"
                     style={{ backgroundColor: grp.color }}
                   >
                     {code}
@@ -58,31 +58,31 @@ export const SoilGroupConfigModal: React.FC = () => {
                     type="text"
                     value={grp.name}
                     onChange={(e) => updateSoilGroupName(code, e.target.value)}
-                    className="flex-1 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:border-brand-500"
+                    className="flex-1 rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-semibold text-ink focus:outline-none focus:border-leaf"
                   />
                 </div>
                 <input
                   type="text"
                   value={grp.description}
                   onChange={(e) => updateSoilGroupName(code, grp.name, e.target.value)}
-                  className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 focus:outline-none focus:border-brand-500"
+                  className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-leaf"
                 />
               </div>
             );
           })}
         </div>
 
-        <div className="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+        <div className="px-6 py-4 border-t border-line flex items-center justify-between">
           <button
             onClick={resetSoilGroups}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-muted hover:text-ink"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset Default</span>
           </button>
           <button
             onClick={() => setIsGroupConfigOpen(false)}
-            className="px-5 py-2 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-glow"
+            className="px-5 py-2 rounded-2xl bg-leaf hover:bg-leaf/90 text-onleaf text-xs font-bold"
           >
             Simpan & Tutup
           </button>

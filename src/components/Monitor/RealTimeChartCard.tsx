@@ -10,11 +10,12 @@ import {
   YAxis,
 } from 'recharts';
 import { Eye, EyeOff, Minus, Pause, Play, Radio } from 'lucide-react';
+import { gridStroke, tick, tooltipStyle } from '../../utils/chartTheme';
 import { useSensorSession } from '../../context/SensorSessionContext';
 import { SENSOR_KEYS, SENSOR_META, SensorKey, SensorReadingRow } from '../../types/sensor';
 
 export const RealTimeChartCard: React.FC = () => {
-  const { liveWindow, activeLogEntry, startSimulator, theme } = useSensorSession();
+  const { liveWindow, activeLogEntry, startSimulator, connectionMode } = useSensorSession();
 
   const [hiddenSensors, setHiddenSensors] = useState<Partial<Record<SensorKey, boolean>>>({});
   const [showBaselineRef, setShowBaselineRef] = useState<boolean>(true);
@@ -36,26 +37,23 @@ export const RealTimeChartCard: React.FC = () => {
 
   const data = useMemo(() => (isPaused ? pausedSnapshot : liveWindow), [isPaused, pausedSnapshot, liveWindow]);
 
-  const gridStroke = theme === 'dark' ? '#27272e' : '#e4e4e7';
-  const tickFill = theme === 'dark' ? '#a1a1aa' : '#71717a';
+  const tickFill = tick.fill;
 
   return (
-    <section className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5">
+    <section className="rounded-2xl bg-panel border border-line p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-              Real-Time Multi-Line Chart (5 Sensor MQ)
-            </h3>
+            <h3 className="text-sm font-extrabold">Grafik 5 sensor</h3>
             {isPaused && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
-                Chart Paused
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warn/15 text-warn border border-warn/30">
+                Dijeda
               </span>
             )}
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Sliding window 90 titik terakhir (interval 2 dtk) · Garis putus-putus = Baseline Awal sesi{' '}
+          <p className="text-xs text-muted">
+            90 titik terakhir. Garis putus-putus = baseline sesi{' '}
             <code className="font-mono">{activeLogEntry.code}</code>
           </p>
         </div>
@@ -67,13 +65,13 @@ export const RealTimeChartCard: React.FC = () => {
             disabled={!activeLogEntry.baseline}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors disabled:opacity-40 ${
               showBaselineRef && activeLogEntry.baseline
-                ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                : 'bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-500'
+                ? 'bg-leaf/12 border-leaf/30 text-leaf'
+                : 'bg-inset border-line text-muted'
             }`}
             title="Tampilkan/sembunyikan garis referensi putus-putus Baseline Awal"
           >
             <Minus className="h-3.5 w-3.5" />
-            <span>Garis Baseline</span>
+            <span>Garis baseline</span>
           </button>
 
           {/* Pause / Resume Visual Chart */}
@@ -82,19 +80,19 @@ export const RealTimeChartCard: React.FC = () => {
             disabled={liveWindow.length === 0}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors disabled:opacity-40 ${
               isPaused
-                ? 'bg-brand-600 text-white border-brand-600'
-                : 'bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-brand-500/40'
+                ? 'bg-leaf text-onleaf border-leaf'
+                : 'bg-inset border-line text-ink hover:border-leaf/40'
             }`}
           >
             {isPaused ? (
               <>
                 <Play className="h-3.5 w-3.5" />
-                <span>Resume</span>
+                <span>Lanjutkan grafik</span>
               </>
             ) : (
               <>
                 <Pause className="h-3.5 w-3.5" />
-                <span>Pause Chart</span>
+                <span>Jeda grafik</span>
               </>
             )}
           </button>
@@ -112,13 +110,13 @@ export const RealTimeChartCard: React.FC = () => {
               onClick={() => toggleSensor(key)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all ${
                 hidden
-                  ? 'bg-zinc-100/60 dark:bg-zinc-900/40 border-zinc-200 dark:border-zinc-800 text-zinc-400 line-through'
-                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100'
+                  ? 'bg-inset border-line text-muted line-through'
+                  : 'bg-inset border-line text-ink'
               }`}
             >
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: hidden ? '#71717a' : meta.color }}
+                style={{ backgroundColor: hidden ? 'rgb(var(--muted))' : meta.color }}
               />
               <span>{meta.label}</span>
               {hidden ? <EyeOff className="h-3 w-3 opacity-60" /> : <Eye className="h-3 w-3 opacity-60" />}
@@ -128,27 +126,24 @@ export const RealTimeChartCard: React.FC = () => {
       </div>
 
       {/* Chart Area */}
-      <div className="h-[340px] w-full">
+      <div className={`w-full ${data.length ? 'h-[260px] sm:h-[320px]' : 'min-h-[11rem]'}`}>
         {data.length === 0 ? (
-          <div className="h-full rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/30 flex flex-col items-center justify-center text-center p-6">
-            <div className="h-12 w-12 rounded-2xl bg-brand-500/12 text-brand-500 flex items-center justify-center mb-3">
+          <div className="h-full rounded-2xl border border-dashed border-line bg-inset flex flex-col items-center justify-center text-center p-6">
+            <div className="h-12 w-12 rounded-2xl bg-leaf/12 text-leaf flex items-center justify-center mb-3">
               <Radio className="h-6 w-6" />
             </div>
-            <h4 className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
-              Menunggu Aliran Data ESP32 (Interval 2 Detik)
+            <h4 className="text-sm font-bold text-ink">
+              Menunggu data dari ESP32
             </h4>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md mt-1">
-              Hubungkan ESP32 lewat <strong>Connect WiFi / Endpoint</strong>, <strong>USB Serial</strong>,
-              atau aktifkan <strong>Simulator Mode</strong> untuk langsung mencoba seluruh alur 4 fase
-              (Pre-heating → Baseline → Sampling → Purging).
+            <p className="text-xs text-muted max-w-md mt-1">
+              Grafik muncul begitu data masuk. Hubungkan alat di langkah 1, atau coba Simulator.
             </p>
-            <button
-              onClick={() => void startSimulator()}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-glow"
-            >
-              <Radio className="h-3.5 w-3.5" />
-              <span>Aktifkan Simulator Mode (2 dtk)</span>
-            </button>
+            {connectionMode === 'disconnected' && (
+              <button onClick={() => void startSimulator()} className="btn-secondary mt-3">
+                <Radio className="h-4 w-4" />
+                Coba Simulator (data palsu)
+              </button>
+            )}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -170,13 +165,7 @@ export const RealTimeChartCard: React.FC = () => {
                 domain={['auto', 'auto']}
               />
               <Tooltip
-                contentStyle={{
-                  backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff',
-                  borderColor: theme === 'dark' ? '#3f3f46' : '#e4e4e7',
-                  borderRadius: '16px',
-                  fontSize: '12px',
-                  fontFamily: 'JetBrains Mono, monospace',
-                }}
+                contentStyle={tooltipStyle}
               />
 
               {/* Dashed Reference Lines for Locked Baseline Awal */}

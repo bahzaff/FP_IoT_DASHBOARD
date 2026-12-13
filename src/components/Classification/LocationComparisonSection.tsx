@@ -15,13 +15,13 @@ import {
   YAxis,
 } from 'recharts';
 import { GitCompareArrows, Layers } from 'lucide-react';
+import { gridStroke, tick, tooltipStyle } from '../../utils/chartTheme';
 import {
   SOIL_GROUP_CODES,
   SoilGroupCode,
   SoilGroupConfig,
 } from '../../types/sensor';
 import { computeLocationComparisons } from '../../utils/soilClassifier';
-import { useSensorSession } from '../../context/SensorSessionContext';
 
 interface LocationComparisonSectionProps {
   rows: Record<string, string | number>[];
@@ -32,8 +32,6 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
   rows,
   soilGroups,
 }) => {
-  const { theme } = useSensorSession();
-
   const { perLocation, crossLocationSampling, crossLocationDelta } = useMemo(
     () => computeLocationComparisons(rows, soilGroups),
     [rows, soilGroups]
@@ -49,8 +47,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
   const activeLocData =
     perLocation.find((l) => l.code === selectedLoc) || perLocation[0];
 
-  const gridStroke = theme === 'dark' ? '#27272e' : '#e4e4e7';
-  const tickFill = theme === 'dark' ? '#a1a1aa' : '#71717a';
+  const tickFill = tick.fill;
 
   const crossData =
     crossMetric === 'sampling' ? crossLocationSampling : crossLocationDelta;
@@ -59,14 +56,14 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
     <section className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* CHART 1: Baseline vs Sampling per Lokasi (G0..G3) */}
-        <div className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 flex flex-col space-y-4">
+        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                <GitCompareArrows className="h-4 w-4 text-brand-500" />
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                <GitCompareArrows className="h-4 w-4 text-leaf" />
                 <span>Perbandingan Baseline vs Sampling per Lokasi</span>
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted">
                 Rata-rata Baseline Awal dibanding fase Sampling pada lokasi terpilih
               </p>
             </div>
@@ -82,8 +79,8 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                   onClick={() => setSelectedLoc(loc.code)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                     isSelected
-                      ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-sm'
-                      : 'bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'
+                      ? 'bg-ink text-panel border-transparent'
+                      : 'bg-inset border-line text-ink'
                   }`}
                 >
                   <span
@@ -104,7 +101,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
           {/* Grouped Bar Chart: Baseline vs Sampling */}
           <div className="h-[250px] w-full">
             {activeLocData.samplingCount === 0 ? (
-              <div className="h-full rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-xs text-zinc-400">
+              <div className="h-full rounded-2xl border border-dashed border-line flex items-center justify-center text-xs text-muted">
                 Belum ada data untuk lokasi {activeLocData.code} ({activeLocData.name}).
               </div>
             ) : (
@@ -126,20 +123,14 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff',
-                      borderColor: theme === 'dark' ? '#3f3f46' : '#e4e4e7',
-                      borderRadius: '14px',
-                      fontSize: '12px',
-                      fontFamily: 'JetBrains Mono, monospace',
-                    }}
+                    contentStyle={tooltipStyle}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                   {activeLocData.hasBaseline && (
                     <Bar
                       dataKey="baseline"
                       name="Baseline Awal"
-                      fill="#71717a"
+                      fill="rgb(var(--muted))"
                       radius={[6, 6, 0, 0]}
                     />
                   )}
@@ -160,19 +151,19 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
               {activeLocData.points.map((pt) => (
                 <div
                   key={pt.sensorKey}
-                  className="rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 px-2 py-1.5 text-center"
+                  className="rounded-xl bg-inset border border-line px-2 py-1.5 text-center"
                 >
-                  <div className="text-[10px] font-mono text-zinc-400">{pt.sensor}</div>
+                  <div className="text-[10px] font-mono text-muted">{pt.sensor}</div>
                   <div
                     className={`text-xs font-mono font-bold ${
                       pt.delta >= 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-500'
+                        ? 'text-leaf'
+                        : 'text-danger'
                     }`}
                   >
                     {pt.delta >= 0 ? `+${pt.delta}` : pt.delta}
                   </div>
-                  <div className="text-[10px] font-mono text-zinc-500">
+                  <div className="text-[10px] font-mono text-muted">
                     {pt.pctDelta >= 0 ? `+${pt.pctDelta}%` : `${pt.pctDelta}%`}
                   </div>
                 </div>
@@ -182,26 +173,26 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
         </div>
 
         {/* CHART 2: Perbandingan Antar Lokasi (G0 vs G1 vs G2 vs G3) */}
-        <div className="rounded-3xl bg-white dark:bg-surface-cardDark border border-zinc-200/80 dark:border-zinc-800/90 shadow-bento dark:shadow-bento-dark p-5 flex flex-col space-y-4">
+        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                <Layers className="h-4 w-4 text-brand-500" />
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                <Layers className="h-4 w-4 text-leaf" />
                 <span>Perbandingan Antar Lokasi (G0 – G3)</span>
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted">
                 Bandingkan profil 5 sensor antar tempat untuk menentukan klasifikasi sendiri
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-xl bg-inset border border-line p-0.5 text-[11px] font-semibold">
                 <button
                   onClick={() => setCrossMetric('sampling')}
                   className={`px-2 py-1 rounded-lg ${
                     crossMetric === 'sampling'
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm'
-                      : 'text-zinc-500'
+                      ? 'bg-panel text-ink'
+                      : 'text-muted'
                   }`}
                 >
                   Nilai Sampling
@@ -210,21 +201,21 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                   onClick={() => setCrossMetric('delta')}
                   className={`px-2 py-1 rounded-lg ${
                     crossMetric === 'delta'
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm'
-                      : 'text-zinc-500'
+                      ? 'bg-panel text-ink'
+                      : 'text-muted'
                   }`}
                 >
                   Δ vs Baseline
                 </button>
               </div>
 
-              <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-xl bg-inset border border-line p-0.5 text-[11px] font-semibold">
                 <button
                   onClick={() => setCrossChartType('bar')}
                   className={`px-2 py-1 rounded-lg ${
                     crossChartType === 'bar'
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm'
-                      : 'text-zinc-500'
+                      ? 'bg-panel text-ink'
+                      : 'text-muted'
                   }`}
                 >
                   Bar
@@ -233,8 +224,8 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                   onClick={() => setCrossChartType('radar')}
                   className={`px-2 py-1 rounded-lg ${
                     crossChartType === 'radar'
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm'
-                      : 'text-zinc-500'
+                      ? 'bg-panel text-ink'
+                      : 'text-muted'
                   }`}
                 >
                   Radar
@@ -263,13 +254,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff',
-                      borderColor: theme === 'dark' ? '#3f3f46' : '#e4e4e7',
-                      borderRadius: '14px',
-                      fontSize: '12px',
-                      fontFamily: 'JetBrains Mono, monospace',
-                    }}
+                    contentStyle={tooltipStyle}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                   {SOIL_GROUP_CODES.map((code) => (
@@ -291,12 +276,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                   />
                   <PolarRadiusAxis tick={{ fill: tickFill, fontSize: 10 }} />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff',
-                      borderColor: theme === 'dark' ? '#3f3f46' : '#e4e4e7',
-                      borderRadius: '14px',
-                      fontSize: '12px',
-                    }}
+                    contentStyle={tooltipStyle}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                   {SOIL_GROUP_CODES.map((code) => (

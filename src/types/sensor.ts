@@ -6,11 +6,11 @@ export const SENSOR_META: Record<
   SensorKey,
   { key: SensorKey; label: string; gasHint: string; color: string }
 > = {
-  mq2: { key: 'mq2', label: 'MQ-2', gasHint: 'LPG · Asap · Gas Mudah Terbakar', color: '#f97316' },
-  mq3: { key: 'mq3', label: 'MQ-3', gasHint: 'Alkohol · VOC Penguraian Organik', color: '#38bdf8' },
-  mq4: { key: 'mq4', label: 'MQ-4', gasHint: 'Metana (CH4) · Anaerobik', color: '#10b981' },
-  mq8: { key: 'mq8', label: 'MQ-8', gasHint: 'Hidrogen (H2) · Pembusukan', color: '#eab308' },
-  mq135: { key: 'mq135', label: 'MQ-135', gasHint: 'CO2 · NH3 · Aktivitas Biologis', color: '#a855f7' },
+  mq2: { key: 'mq2', label: 'MQ-2', gasHint: 'LPG · Asap · Gas Mudah Terbakar', color: 'var(--mq2)' },
+  mq3: { key: 'mq3', label: 'MQ-3', gasHint: 'Alkohol · VOC Penguraian Organik', color: 'var(--mq3)' },
+  mq4: { key: 'mq4', label: 'MQ-4', gasHint: 'Metana (CH4) · Anaerobik', color: 'var(--mq4)' },
+  mq8: { key: 'mq8', label: 'MQ-8', gasHint: 'Hidrogen (H2) · Pembusukan', color: 'var(--mq8)' },
+  mq135: { key: 'mq135', label: 'MQ-135', gasHint: 'CO2 · NH3 · Aktivitas Biologis', color: 'var(--mq135)' },
 };
 
 export type SoilGroupCode = 'G0' | 'G1' | 'G2' | 'G3';
@@ -29,25 +29,25 @@ export const DEFAULT_SOIL_GROUPS: Record<SoilGroupCode, SoilGroupConfig> = {
     code: 'G0',
     name: 'Lokasi 1 (Titik A)',
     description: 'Titik pengambilan sampel tanah lokasi ke-1 (U1–U5).',
-    color: '#94a3b8', // Slate / Gray
+    color: 'var(--g0)',
   },
   G1: {
     code: 'G1',
     name: 'Lokasi 2 (Titik B)',
     description: 'Titik pengambilan sampel tanah lokasi ke-2 (U1–U5).',
-    color: '#3b82f6', // Blue
+    color: 'var(--g1)',
   },
   G2: {
     code: 'G2',
     name: 'Lokasi 3 (Titik C)',
     description: 'Titik pengambilan sampel tanah lokasi ke-3 (U1–U5).',
-    color: '#10b981', // Emerald / Green
+    color: 'var(--g2)',
   },
   G3: {
     code: 'G3',
     name: 'Lokasi 4 (Titik D)',
     description: 'Titik pengambilan sampel tanah lokasi ke-4 (U1–U5).',
-    color: '#f43f5e', // Rose / Red
+    color: 'var(--g3)',
   },
 };
 
@@ -134,7 +134,7 @@ export interface SessionLogEntry {
   endTime: string;
   baseline: FiveSensorValues | null;
   purgingDurationSec: number;
-  sampleCount: number; // Target 90
+  sampleCount: number; // Target 45
   baselineCount: number; // Target 15
   notes: string;
   completed: boolean;
@@ -189,25 +189,25 @@ export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
     code: 'KERING',
     name: 'Tanah Kering',
     description: 'Semua 5 sensor rendah (mendekati baseline, minim aktivitas penguraian).',
-    color: '#94a3b8', // Slate
+    color: 'var(--kelas-kering)',
   },
   MENGURAI: {
     code: 'MENGURAI',
     name: 'Tanah Mengurai',
     description: 'MQ-3 tinggi & MQ-135 sedang–tinggi (proses penguraian organik/kompos).',
-    color: '#3b82f6', // Blue
+    color: 'var(--kelas-mengurai)',
   },
   SUBUR: {
     code: 'SUBUR',
     name: 'Tanah Subur',
     description: 'MQ-135 sedang–tinggi, sementara MQ-2, MQ-3, MQ-4, MQ-8 rendah (matang & sehat).',
-    color: '#10b981', // Emerald
+    color: 'var(--kelas-subur)',
   },
   RUSAK: {
     code: 'RUSAK',
     name: 'Tanah Rusak',
     description: 'MQ-4, MQ-8, & MQ-2 tinggi, MQ-135 ikut naik (terlalu basah/anaerobik/membusuk).',
-    color: '#f43f5e', // Rose
+    color: 'var(--kelas-rusak)',
   },
 };
 

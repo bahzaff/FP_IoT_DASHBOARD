@@ -2,47 +2,112 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tema "Tanah & Daun". Satu-satunya tempat nilai warna. */
+:root {
+  --page: 246 241 231;   /* #F6F1E7 */
+  --panel: 255 255 255;
+  --inset: 251 248 241;
+  --line: 224 213 190;
+  --ink: 43 33 24;       /* #2B2118 */
+  --muted: 105 87 68;
+  --leaf: 63 125 58;     /* #3F7D3A */
+  --onleaf: 255 255 255;
+  --soil: 160 82 45;     /* #A0522D */
+  --warn: 194 65 12;     /* #C2410C */
+  --danger: 167 34 27;
+  --side: 44 66 38;
+  --onside: 246 241 231;
+  --live: 150 230 120;
+  --stale: 255 190 80;
+  --onstale: 43 24 0;
+
+  --kelas-kering: #c9a66b;
+  --kelas-mengurai: #b7791f;
+  --kelas-subur: #3f7d3a;
+  --kelas-rusak: #6b2e2e;
+
+  --mq2: #b45309;
+  --mq3: #1d6fa5;
+  --mq4: #2e7d4f;
+  --mq8: #806500;
+  --mq135: #7e3fa0;
+
+  --g0: #1d6fa5;
+  --g1: #7e3fa0;
+  --g2: #0f6b63;
+  --g3: #a0522d;
+}
+
+.dark {
+  --page: 28 23 18;
+  --panel: 38 32 25;
+  --inset: 48 40 31;
+  --line: 72 61 47;
+  --ink: 243 236 221;
+  --muted: 194 179 156;
+  --leaf: 134 191 124;
+  --onleaf: 18 32 15;
+  --soil: 224 154 114;
+  --warn: 245 150 90;
+  --danger: 244 146 138;
+  --side: 20 26 17;
+  --onside: 243 236 221;
+
+  --kelas-rusak: #b86363;
+
+  --mq2: #f59e5b;
+  --mq3: #6fbdeb;
+  --mq4: #6fcf97;
+  --mq8: #e3c04f;
+  --mq135: #c79be0;
+
+  --g0: #6fbdeb;
+  --g1: #c79be0;
+  --g2: #5fd0c3;
+  --g3: #e09a72;
+}
+
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    @apply bg-page text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--soil));
+    outline-offset: 2px;
   }
 }
 
-/* Signature Handle-inspired warm charcoal -> bronze/amber spotlight hero */
-.hero-glow {
-  background-color: #141312;
-  background-image:
-    radial-gradient(ellipse 58% 72% at 62% 72%, rgba(217, 152, 74, 0.48) 0%, rgba(154, 96, 42, 0.24) 38%, rgba(20, 19, 18, 0) 76%),
-    radial-gradient(ellipse 46% 60% at 36% 42%, rgba(180, 114, 62, 0.25) 0%, rgba(20, 19, 18, 0) 70%),
-    linear-gradient(180deg, #121110 0%, #191614 60%, #1d1915 100%);
+@layer components {
+  .card {
+    @apply rounded-2xl bg-panel border border-line p-4 sm:p-5;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-primary {
+    @apply btn bg-leaf text-onleaf enabled:hover:bg-leaf/90;
+  }
+  .btn-secondary {
+    @apply btn bg-panel border-line text-ink enabled:hover:border-leaf;
+  }
+  .btn-danger {
+    @apply btn bg-panel border-danger/50 text-danger enabled:hover:bg-danger/10;
+  }
+  .btn-link {
+    @apply inline-flex items-center gap-1.5 text-sm font-semibold text-soil underline underline-offset-4 disabled:opacity-45;
+  }
+  .field {
+    @apply w-full rounded-xl bg-panel border border-line px-3 py-2 text-sm text-ink;
+  }
+  .tab {
+    @apply rounded-lg px-3 py-1.5 text-xs font-bold text-muted;
+  }
+  .tab-on {
+    @apply rounded-lg px-3 py-1.5 text-xs font-bold bg-ink text-panel;
+  }
 }
 
-/* Dot-matrix KPI digit polish */
-.dot-digits {
-  font-family: 'DotGothic16', monospace;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Sleek scrollbars */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.3);
-  border-radius: 9999px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.45);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(249, 115, 22, 0.6);
+/* Teks legenda grafik memakai warna teks, bukan warna seri (kontras) */
+.recharts-legend-item-text {
+  color: rgb(var(--ink)) !important;
 }
