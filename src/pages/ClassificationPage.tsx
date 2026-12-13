@@ -3,7 +3,7 @@ import Papa from 'papaparse';
 import {
   ClassificationMode,
   CsvImportSummary,
-  DEFAULT_RAW_RULE_THRESHOLDS,
+  DEFAULT_DELTA_RULE_THRESHOLDS,
   SoilClassificationResult,
   SoilRuleThresholds,
 } from '../types/sensor';
@@ -31,9 +31,9 @@ export const ClassificationPage: React.FC = () => {
   const [onlySamplingPhase, setOnlySamplingPhase] = useState<boolean>(true);
   const [sourceBanner, setSourceBanner] = useState<string | null>(null);
 
-  // Classification config
+  // Classification config (default: pakai Gap Sampling - Baseline agar baseline tinggi tidak bias)
   const [mode, setMode] = useState<ClassificationMode>('rule');
-  const [thresholds, setThresholds] = useState<SoilRuleThresholds>(DEFAULT_RAW_RULE_THRESHOLDS);
+  const [thresholds, setThresholds] = useState<SoilRuleThresholds>(DEFAULT_DELTA_RULE_THRESHOLDS);
   const [knnK, setKnnK] = useState<number>(5);
   const [knnNormalize, setKnnNormalize] = useState<boolean>(true);
   const [useBuiltInTraining, setUseBuiltInTraining] = useState<boolean>(true);
@@ -119,7 +119,12 @@ export const ClassificationPage: React.FC = () => {
 
     try {
       if (mode === 'rule') {
-        const res = runSoilRuleClassification(rowsToClassify, thresholds, soilGroups);
+        const res = runSoilRuleClassification(
+          rowsToClassify,
+          thresholds,
+          soilGroups,
+          dataset.rows
+        );
         setResult(res);
       } else {
         const trainRows = useBuiltInTraining
@@ -132,7 +137,9 @@ export const ClassificationPage: React.FC = () => {
           labelCol,
           soilGroups,
           knnK,
-          knnNormalize
+          knnNormalize,
+          dataset.rows,
+          thresholds.useDeltaBaseline
         );
         setResult(res);
       }

@@ -61,9 +61,8 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
 
   const timeSeriesByCondition = useMemo(() => {
     const groups: Record<SoilConditionCode, { x: number; y: number; session: string }[]> = {
-      KERING: [],
-      MENGURAI: [],
       SUBUR: [],
+      TERCEMAR: [],
       RUSAK: [],
     };
     const step = result.rows.length > 600 ? Math.ceil(result.rows.length / 600) : 1;
@@ -165,16 +164,18 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-warn">
                       <Flame className="h-3.5 w-3.5 shrink-0" />
                       <span>
-                        Tertinggi: <strong>{diag.highestSensorLabel}</strong> (rata-rata{' '}
-                        {diag.highestSensorAvg})
+                        Gap tertinggi: <strong>{diag.highestSensorLabel}</strong> (Δ{' '}
+                        {diag.sensorDeltas[diag.highestSensorKey] >= 0 ? '+' : ''}
+                        {diag.sensorDeltas[diag.highestSensorKey]} · avg {diag.highestSensorAvg})
                       </span>
                     </div>
                   </div>
 
-                  {/* All 5 Sensors Mini Strip */}
+                  {/* All 5 Sensors Mini Strip (Avg + Delta vs Baseline) */}
                   <div className="grid grid-cols-5 gap-1 pt-2 border-t border-line text-center font-mono">
                     {SENSOR_KEYS.map((key) => {
                       const isPeak = key === diag.highestSensorKey;
+                      const delta = Math.round(diag.sensorDeltas[key]);
                       return (
                         <div
                           key={key}
@@ -184,8 +185,14 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                               : 'text-ink'
                           }`}
                         >
-                          <div className="text-[9px] opacity-80">{SENSOR_META[key].label}</div>
+                          <div className="text-[9px] opacity-80">
+                            {SENSOR_META[key].label}
+                            {key === 'mq2' ? '*' : ''}
+                          </div>
                           <div className="text-[11px]">{Math.round(diag.sensorAverages[key])}</div>
+                          <div className="text-[9px] text-muted">
+                            {delta >= 0 ? `+${delta}` : delta}
+                          </div>
                         </div>
                       );
                     })}
@@ -201,8 +208,8 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </section>
       )}
 
-      {/* 1. Summary KPI Cards (Total + 4 Kondisi Tanah) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {/* 1. Summary KPI Cards (Total + 3 Kondisi Tanah) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col justify-between">
           <div className="text-xs font-semibold text-muted">
             Total Baris Diproses
@@ -593,18 +600,23 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                   <th className="px-3 py-2.5">#</th>
                   <th className="px-3 py-2.5">timestamp</th>
                   <th className="px-3 py-2.5">session_code</th>
-                  <th className="px-3 py-2.5">mq2</th>
-                  <th className="px-3 py-2.5">mq3</th>
-                  <th className="px-3 py-2.5">mq4</th>
-                  <th className="px-3 py-2.5">mq8</th>
-                  <th className="px-3 py-2.5">mq135</th>
+                  <th className="px-3 py-2.5">mq2 (Δ)</th>
+                  <th className="px-3 py-2.5">mq3 (Δ)</th>
+                  <th className="px-3 py-2.5">mq4 (Δ)</th>
+                  <th className="px-3 py-2.5">mq8 (Δ)</th>
+                  <th className="px-3 py-2.5">mq135 (Δ)</th>
                   <th className="px-3 py-2.5">Predicted_Class</th>
+                  <th className="px-3 py-2.5">MQ2_Validator</th>
                   <th className="px-3 py-2.5">Confidence</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line font-mono">
                 {pagedRows.map((row) => {
                   const color = SOIL_CONDITIONS[row.Predicted_Code].color;
+                  const fmtDelta = (d: number | undefined) => {
+                    if (d === undefined || Number.isNaN(d)) return '--';
+                    return d >= 0 ? `+${Math.round(d)}` : `${Math.round(d)}`;
+                  };
                   return (
                     <tr key={row.__index} className="hover:bg-inset">
                       <td className="px-3 py-2 text-muted">{row.__index}</td>
@@ -614,11 +626,21 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                       <td className="px-3 py-2 whitespace-nowrap font-bold text-ink">
                         {row.session_code}
                       </td>
-                      <td className="px-3 py-2">{row.mq2}</td>
-                      <td className="px-3 py-2">{row.mq3}</td>
-                      <td className="px-3 py-2">{row.mq4}</td>
-                      <td className="px-3 py-2">{row.mq8}</td>
-                      <td className="px-3 py-2">{row.mq135}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.mq2} <span className="text-[10px] text-muted">({fmtDelta(row.delta_mq2)})</span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.mq3} <span className="text-[10px] text-muted">({fmtDelta(row.delta_mq3)})</span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.mq4} <span className="text-[10px] text-muted">({fmtDelta(row.delta_mq4)})</span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.mq8} <span className="text-[10px] text-muted">({fmtDelta(row.delta_mq8)})</span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.mq135} <span className="text-[10px] text-muted">({fmtDelta(row.delta_mq135)})</span>
+                      </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span
                           className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-sans font-bold text-[11px]"
@@ -627,6 +649,9 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                           <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
                           {row.Predicted_Class}
                         </span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap font-sans text-[11px] text-muted">
+                        {row.MQ2_Validator}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap font-bold text-ink">
                         {row.Confidence}%

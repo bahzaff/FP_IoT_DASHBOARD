@@ -1,6 +1,7 @@
 import {
   ClassifiedSoilRow,
   ConditionProfileRow,
+  FiveSensorValues,
   LocationComparisonSummary,
   LocationDiagnosis,
   SENSOR_KEYS,
@@ -20,9 +21,8 @@ import {
 
 function computeConditionProfiles(rows: ClassifiedSoilRow[]): ConditionProfileRow[] {
   const buckets: Record<SoilConditionCode, ClassifiedSoilRow[]> = {
-    KERING: [],
-    MENGURAI: [],
     SUBUR: [],
+    TERCEMAR: [],
     RUSAK: [],
   };
 
@@ -41,9 +41,8 @@ function computeConditionProfiles(rows: ClassifiedSoilRow[]): ConditionProfileRo
     return {
       sensor: SENSOR_META[key].label,
       sensorKey: key,
-      KERING: avgOf('KERING'),
-      MENGURAI: avgOf('MENGURAI'),
       SUBUR: avgOf('SUBUR'),
+      TERCEMAR: avgOf('TERCEMAR'),
       RUSAK: avgOf('RUSAK'),
     };
   });
@@ -77,7 +76,94 @@ function resolveGroupCode(row: Record<string, string | number | undefined>): Soi
 }
 
 /**
- * Summarizes each location (G0..G3): which sensor is highest and what the dominant soil condition is.
+ * Builds per-session and per-group baseline averages from any `phase === 'baseline'` rows
+ * or inline `base_mq*` columns so delta (Sampling - Baseline) is always accurate.
+ */
+function buildBaselineLookup(allRows: Record<string, string | number>[]) {
+  const bySession: Record<string, FiveSensorValues> = {};
+  const byGroup: Record<string, FiveSensorValues> = {};
+  const sessionMinFallback: Record<string, FiveSensorValues> = {};
+
+  const avgSensorGroup = (rows: Record<string, string | number>[]): FiveSensorValues => {
+    const out = {} as FiveSensorValues;
+    for (const k of SENSOR_KEYS) {
+      out[k] =
+        rows.length > 0
+          ? Math.round((rows.reduce((s, r) => s + (Number(r[k]) || 0), 0) / rows.length) * 10) / 10
+          : 0;
+    }
+    return out;
+  };
+
+  // 1. Group explicit `phase === 'baseline'` rows by session_code and group_code
+  const baseBySessionBuckets: Record<string, Record<string, string | number>[]> = {};
+  const baseByGroupBuckets: Record<string, Record<string, string | number>[]> = {};
+  const allBySessionBuckets: Record<string, Record<string, string | number>[]> = {};
+
+  for (const r of allRows) {
+    const sc = String(r.session_code || 'UNLABELED').trim();
+    const gc = resolveGroupCode(r) || sc.slice(0, 2);
+    const ph = String(r.phase || '').toLowerCase().trim();
+
+    if (!allBySessionBuckets[sc]) allBySessionBuckets[sc] = [];
+    allBySessionBuckets[sc].push(r);
+
+    if (ph === 'baseline') {
+      if (!baseBySessionBuckets[sc]) baseBySessionBuckets[sc] = [];
+      baseBySessionBuckets[sc].push(r);
+
+      if (!baseByGroupBuckets[gc]) baseByGroupBuckets[gc] = [];
+      baseByGroupBuckets[gc].push(r);
+    }
+  }
+
+  for (const [sc, list] of Object.entries(baseBySessionBuckets)) {
+    bySession[sc] = avgSensorGroup(list);
+  }
+  for (const [gc, list] of Object.entries(baseByGroupBuckets)) {
+    byGroup[gc] = avgSensorGroup(list);
+  }
+
+  // Fallback: minimum observed reading per session so high-baseline sensors are never compared against 0
+  for (const [sc, list] of Object.entries(allBySessionBuckets)) {
+    const mins = {} as FiveSensorValues;
+    for (const k of SENSOR_KEYS) {
+      let m = Infinity;
+      for (const r of list) {
+        const v = Number(r[k]);
+        if (Number.isFinite(v) && v < m) m = v;
+      }
+      mins[k] = Number.isFinite(m) ? m : 0;
+    }
+    sessionMinFallback[sc] = mins;
+  }
+
+  const getBaselineForRow = (row: Record<string, string | number>): FiveSensorValues => {
+    const sc = String(row.session_code || 'UNLABELED').trim();
+    const gc = resolveGroupCode(row) || sc.slice(0, 2);
+    const out = {} as FiveSensorValues;
+
+    for (const k of SENSOR_KEYS) {
+      const inlineBase = Number(row[`base_${k}`]);
+      if (Number.isFinite(inlineBase) && inlineBase > 0) {
+        out[k] = inlineBase;
+      } else if (bySession[sc] && bySession[sc][k] > 0) {
+        out[k] = bySession[sc][k];
+      } else if (byGroup[gc] && byGroup[gc][k] > 0) {
+        out[k] = byGroup[gc][k];
+      } else {
+        out[k] = sessionMinFallback[sc]?.[k] ?? 0;
+      }
+    }
+    return out;
+  };
+
+  return { getBaselineForRow };
+}
+
+/**
+ * Summarizes each location (G0..G3): sensor averages, baseline gaps (Δ), MQ-2 validation,
+ * and dominant soil condition.
  */
 function computeLocationDiagnoses(
   classifiedRows: ClassifiedSoilRow[],
@@ -89,33 +175,43 @@ function computeLocationDiagnoses(
     const locRows = classifiedRows.filter((r) => resolveGroupCode(r) === locCode);
     if (!locRows.length) continue;
 
-    // Average of all 5 sensors at this location
     const sensorAverages = {} as Record<SensorKey, number>;
-    let highestKey: SensorKey = 'mq2';
-    let highestAvg = -1;
+    const sensorDeltas = {} as Record<SensorKey, number>;
+
+    // Track highest gap Δ among primary sensors (MQ-3, MQ-4, MQ-135, MQ-8)
+    let highestKey: SensorKey = 'mq135';
+    let highestDelta = -Infinity;
 
     for (const key of SENSOR_KEYS) {
       const avg =
         Math.round((locRows.reduce((s, r) => s + r[key], 0) / locRows.length) * 10) / 10;
+      const dKey = `delta_${key}` as keyof ClassifiedSoilRow;
+      const dAvg =
+        Math.round(
+          (locRows.reduce((s, r) => s + (Number(r[dKey]) || 0), 0) / locRows.length) * 10
+        ) / 10;
+
       sensorAverages[key] = avg;
-      if (avg > highestAvg) {
-        highestAvg = avg;
+      sensorDeltas[key] = dAvg;
+
+      if (key !== 'mq2' && dAvg > highestDelta) {
+        highestDelta = dAvg;
         highestKey = key;
       }
     }
 
-    // Dominant predicted soil condition at this location
     const counts: Record<SoilConditionCode, number> = {
-      KERING: 0,
-      MENGURAI: 0,
       SUBUR: 0,
+      TERCEMAR: 0,
       RUSAK: 0,
     };
+    let mq2ValidatedCount = 0;
     for (const r of locRows) {
       counts[r.Predicted_Code] += 1;
+      if (r.MQ2_Validator === 'Tervalidasi MQ-2') mq2ValidatedCount += 1;
     }
 
-    let domCode: SoilConditionCode = 'KERING';
+    let domCode: SoilConditionCode = 'SUBUR';
     let domCount = -1;
     for (const c of SOIL_CONDITION_CODES) {
       if (counts[c] > domCount) {
@@ -125,18 +221,18 @@ function computeLocationDiagnoses(
     }
 
     const domPct = Math.round((domCount / locRows.length) * 1000) / 10;
+    const mq2ValidatedPct = Math.round((mq2ValidatedCount / locRows.length) * 1000) / 10;
     const condMeta = SOIL_CONDITIONS[domCode];
     const highestLabel = SENSOR_META[highestKey].label;
+    const fmtD = (v: number) => (v >= 0 ? `+${v}` : `${v}`);
 
-    let reasonSummary = `Sensor tertinggi ${highestLabel} (avg ${highestAvg}) → ${condMeta.name}.`;
+    let reasonSummary = '';
     if (domCode === 'RUSAK') {
-      reasonSummary = `Gas anaerobik tinggi (tertinggi ${highestLabel}: ${highestAvg}, MQ-4: ${sensorAverages.mq4}, MQ-8: ${sensorAverages.mq8}) → indikasi ${condMeta.name}.`;
-    } else if (domCode === 'MENGURAI') {
-      reasonSummary = `MQ-3 (${sensorAverages.mq3}) & MQ-135 (${sensorAverages.mq135}) menonjol (tertinggi ${highestLabel}) → indikasi ${condMeta.name}.`;
-    } else if (domCode === 'SUBUR') {
-      reasonSummary = `MQ-135 aktif (${sensorAverages.mq135}) sementara MQ-2/3/4/8 rendah → indikasi ${condMeta.name}.`;
+      reasonSummary = `Gap metana MQ-4 tinggi (${fmtD(sensorDeltas.mq4)} vs baseline) → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
+    } else if (domCode === 'TERCEMAR') {
+      reasonSummary = `Gap alkohol/VOC MQ-3 tinggi (${fmtD(sensorDeltas.mq3)} vs baseline) → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
     } else {
-      reasonSummary = `Ke-5 sensor relatif rendah (tertinggi ${highestLabel}: ${highestAvg}) → indikasi ${condMeta.name}.`;
+      reasonSummary = `MQ-135 stabil (${fmtD(sensorDeltas.mq135)} vs baseline), gap MQ-3 (${fmtD(sensorDeltas.mq3)}) & MQ-4 (${fmtD(sensorDeltas.mq4)}) rendah → ${condMeta.name}.`;
     }
 
     diagnoses.push({
@@ -150,8 +246,10 @@ function computeLocationDiagnoses(
       dominantPct: domPct,
       highestSensorLabel: highestLabel,
       highestSensorKey: highestKey,
-      highestSensorAvg: highestAvg,
+      highestSensorAvg: sensorDeltas[highestKey],
       sensorAverages,
+      sensorDeltas,
+      mq2ValidatedPct,
       reasonSummary,
     });
   }
@@ -268,14 +366,20 @@ export function computeLocationComparisons(
 }
 
 /**
- * Mode A — Rule-Based 4-Class Soil Condition Classifier (KERING / MENGURAI / SUBUR / RUSAK)
- * Evaluates all 5 sensors together for every row from any location (G0–G3).
+ * Mode A — Rule-Based 3-Class Soil Classifier (Gap Sampling − Baseline, MQ-2 as Validator Only)
+ * - Tanah Rusak: Parameter utama MQ-4 (metana) tinggi
+ * - Tanah Tercemar: Parameter utama MQ-3 (alkohol/VOC) tinggi
+ * - Tanah Normal / Subur: Parameter utama MQ-135 baik & MQ-3/MQ-4 rendah
+ * - MQ-2: Validator penguat keyakinan (tidak pernah memicu Tanah Rusak sendirian!)
  */
 export function runSoilRuleClassification(
   inputRows: Record<string, string | number>[],
   thresholds: SoilRuleThresholds,
-  groups: Record<SoilGroupCode, SoilGroupConfig>
+  groups: Record<SoilGroupCode, SoilGroupConfig>,
+  allContextRows?: Record<string, string | number>[]
 ): SoilClassificationResult {
+  const { getBaselineForRow } = buildBaselineLookup(allContextRows ?? inputRows);
+
   const classified: ClassifiedSoilRow[] = inputRows.map((row, idx) => {
     const mq2 = Number(row.mq2) || 0;
     const mq3 = Number(row.mq3) || 0;
@@ -283,53 +387,49 @@ export function runSoilRuleClassification(
     const mq8 = Number(row.mq8) || 0;
     const mq135 = Number(row.mq135) || 0;
 
-    const getVal = (val: number, baseKey: string, fallbackBase: number) => {
-      if (!thresholds.useDeltaBaseline) return val;
-      const base = Number(row[baseKey]);
-      return Number.isFinite(base) && base > 0 ? val - base : val - fallbackBase;
-    };
+    const base = getBaselineForRow(row);
+    const d2 = Math.round((mq2 - base.mq2) * 10) / 10;
+    const d3 = Math.round((mq3 - base.mq3) * 10) / 10;
+    const d4 = Math.round((mq4 - base.mq4) * 10) / 10;
+    const d8 = Math.round((mq8 - base.mq8) * 10) / 10;
+    const d135 = Math.round((mq135 - base.mq135) * 10) / 10;
 
-    const v2 = getVal(mq2, 'base_mq2', 120);
-    const v3 = getVal(mq3, 'base_mq3', 110);
-    const v4 = getVal(mq4, 'base_mq4', 105);
-    const v8 = getVal(mq8, 'base_mq8', 115);
-    const v135 = getVal(mq135, 'base_mq135', 225);
+    // Evaluation values: Delta (default) or Raw
+    const v2 = thresholds.useDeltaBaseline ? d2 : mq2;
+    const v3 = thresholds.useDeltaBaseline ? d3 : mq3;
+    const v4 = thresholds.useDeltaBaseline ? d4 : mq4;
+    const v135 = thresholds.useDeltaBaseline ? d135 : mq135;
 
-    const anaerobicAvg = (v4 + v8 + v2) / 3;
-    const anaerobicPeak = Math.max(v4, v8, v2);
+    const isMethaneHigh = v4 >= thresholds.methaneMq4Threshold;
+    const isAlcoholHigh = v3 >= thresholds.alcoholMq3Threshold;
+    const isMq2Elevated = v2 >= thresholds.mq2ValidatorThreshold;
 
-    let code: SoilConditionCode = 'KERING';
-    let confidence = 90;
+    let code: SoilConditionCode = 'SUBUR';
+    let confidence = 86;
+    let mq2ValidatorLabel = 'Normal';
 
-    if (
-      anaerobicPeak >= thresholds.anaerobicHighThreshold ||
-      anaerobicAvg >= thresholds.anaerobicHighThreshold * 0.85
-    ) {
-      code = 'RUSAK';
-      const margin = Math.min(1, (anaerobicPeak - thresholds.anaerobicHighThreshold * 0.8) / 220);
-      confidence = Math.round((84 + Math.max(0, margin) * 15) * 10) / 10;
-    } else if (
-      v3 >= thresholds.decomposingMq3Threshold &&
-      v135 >= thresholds.bioMq135Threshold * 0.85
-    ) {
-      code = 'MENGURAI';
-      const margin = Math.min(1, (v3 - thresholds.decomposingMq3Threshold) / 200);
-      confidence = Math.round((83 + Math.max(0, margin) * 16) * 10) / 10;
-    } else if (
-      v135 >= thresholds.bioMq135Threshold &&
-      v2 < thresholds.cleanLowCeiling &&
-      v3 < thresholds.cleanLowCeiling &&
-      v4 < thresholds.cleanLowCeiling &&
-      v8 < thresholds.cleanLowCeiling
-    ) {
-      code = 'SUBUR';
-      const margin = Math.min(1, (v135 - thresholds.bioMq135Threshold) / 180);
-      confidence = Math.round((85 + Math.max(0, margin) * 14) * 10) / 10;
+    if (isMethaneHigh || isAlcoholHigh) {
+      // Compare margin above threshold if both MQ-4 and MQ-3 exceed their thresholds
+      const methaneExcess = v4 - thresholds.methaneMq4Threshold;
+      const alcoholExcess = v3 - thresholds.alcoholMq3Threshold;
+
+      if (isMethaneHigh && (!isAlcoholHigh || methaneExcess >= alcoholExcess)) {
+        code = 'RUSAK';
+        const marginBoost = Math.min(10, Math.max(0, methaneExcess / 20));
+        confidence = 80 + marginBoost + (isMq2Elevated ? 8 : -4);
+      } else {
+        code = 'TERCEMAR';
+        const marginBoost = Math.min(10, Math.max(0, alcoholExcess / 20));
+        confidence = 80 + marginBoost + (isMq2Elevated ? 8 : -4);
+      }
+
+      mq2ValidatorLabel = isMq2Elevated ? 'Tervalidasi MQ-2' : 'MQ-2 Rendah';
     } else {
-      code = 'KERING';
-      const maxAll = Math.max(v2, v3, v4, v8);
-      const closeness = Math.max(0, 1 - maxAll / Math.max(1, thresholds.cleanLowCeiling));
-      confidence = Math.round((82 + closeness * 16) * 10) / 10;
+      // Parameter utama MQ-135 (Tanah Normal / Subur)
+      code = 'SUBUR';
+      const mq135Ok = v135 >= thresholds.normalMq135Target;
+      confidence = mq135Ok ? 91 : 84;
+      mq2ValidatorLabel = isMq2Elevated ? 'MQ-2 Naik (Validator)' : 'Normal';
     }
 
     return {
@@ -343,9 +443,15 @@ export function runSoilRuleClassification(
       mq4,
       mq8,
       mq135,
+      delta_mq2: d2,
+      delta_mq3: d3,
+      delta_mq4: d4,
+      delta_mq8: d8,
+      delta_mq135: d135,
+      MQ2_Validator: mq2ValidatorLabel,
       Predicted_Code: code,
       Predicted_Class: SOIL_CONDITIONS[code].name,
-      Confidence: Math.min(99.5, Math.max(60, confidence)),
+      Confidence: Math.round(Math.min(99.5, Math.max(60, confidence)) * 10) / 10,
     };
   });
 
@@ -362,16 +468,17 @@ export function runSoilRuleClassification(
 
 function normalizeLabelToConditionCode(rawLabel: string): SoilConditionCode {
   const upper = rawLabel.trim().toUpperCase();
-  if (upper.startsWith('G3') || upper.includes('RUSAK') || upper.includes('BUSUK')) return 'RUSAK';
-  if (upper.startsWith('G2') || upper.includes('SUBUR')) return 'SUBUR';
-  if (upper.startsWith('G1') || upper.includes('MENGURAI') || upper.includes('KOMPOS')) {
-    return 'MENGURAI';
+  if (upper.startsWith('G3') || upper.includes('RUSAK') || upper.includes('BUSUK') || upper.includes('METAN')) {
+    return 'RUSAK';
   }
-  return 'KERING';
+  if (upper.startsWith('G1') || upper.includes('TERCEMAR') || upper.includes('ALKOHOL') || upper.includes('MENGURAI')) {
+    return 'TERCEMAR';
+  }
+  return 'SUBUR';
 }
 
 /**
- * Mode B — Client-Side K-Nearest Neighbors (Euclidean Distance across all 5 MQ sensors)
+ * Mode B — Client-Side K-Nearest Neighbors (Delta-Baseline Euclidean Distance, MQ-2 low validator weight)
  */
 export function runSoilKnnClassification(
   testRows: Record<string, string | number>[],
@@ -379,19 +486,77 @@ export function runSoilKnnClassification(
   labelColumn: string,
   groups: Record<SoilGroupCode, SoilGroupConfig>,
   k = 5,
-  normalize = true
+  normalize = true,
+  allContextRows?: Record<string, string | number>[],
+  useDeltaBaseline = true
 ): SoilClassificationResult {
   if (!trainRows.length) {
     throw new Error('Dataset training KNN kosong.');
   }
+
+  const testBaseLookup = buildBaselineLookup(allContextRows ?? testRows);
+  const trainBaseLookup = buildBaselineLookup(trainRows);
+
+  const extractDelta = (
+    r: Record<string, string | number>,
+    lookup: ReturnType<typeof buildBaselineLookup>
+  ): FiveSensorValues => {
+    const base = lookup.getBaselineForRow(r);
+    return {
+      mq2: Math.round(((Number(r.mq2) || 0) - base.mq2) * 10) / 10,
+      mq3: Math.round(((Number(r.mq3) || 0) - base.mq3) * 10) / 10,
+      mq4: Math.round(((Number(r.mq4) || 0) - base.mq4) * 10) / 10,
+      mq8: Math.round(((Number(r.mq8) || 0) - base.mq8) * 10) / 10,
+      mq135: Math.round(((Number(r.mq135) || 0) - base.mq135) * 10) / 10,
+    };
+  };
+
+  // Feature weights: primary sensors (MQ-3, MQ-4, MQ-135) = 1.0, MQ-8 = 0.7, MQ-2 (validator) = 0.25
+  const weightsMap: Record<SensorKey, number> = {
+    mq2: 0.25,
+    mq3: 1.0,
+    mq4: 1.0,
+    mq8: 0.7,
+    mq135: 1.0,
+  };
+
+  const trainFeats = trainRows.map((r) => ({
+    row: r,
+    feat: useDeltaBaseline
+      ? extractDelta(r, trainBaseLookup)
+      : {
+          mq2: Number(r.mq2) || 0,
+          mq3: Number(r.mq3) || 0,
+          mq4: Number(r.mq4) || 0,
+          mq8: Number(r.mq8) || 0,
+          mq135: Number(r.mq135) || 0,
+        },
+  }));
+
+  const testFeats = testRows.map((r) => {
+    const delta = extractDelta(r, testBaseLookup);
+    return {
+      row: r,
+      delta,
+      feat: useDeltaBaseline
+        ? delta
+        : {
+            mq2: Number(r.mq2) || 0,
+            mq3: Number(r.mq3) || 0,
+            mq4: Number(r.mq4) || 0,
+            mq8: Number(r.mq8) || 0,
+            mq135: Number(r.mq135) || 0,
+          },
+    };
+  });
 
   const mins: Record<string, number> = {};
   const maxs: Record<string, number> = {};
   for (const key of SENSOR_KEYS) {
     let lo = Infinity;
     let hi = -Infinity;
-    for (const r of [...trainRows, ...testRows]) {
-      const v = Number(r[key]);
+    for (const item of [...trainFeats, ...testFeats]) {
+      const v = item.feat[key];
       if (Number.isFinite(v)) {
         if (v < lo) lo = v;
         if (v > hi) hi = v;
@@ -401,18 +566,17 @@ export function runSoilKnnClassification(
     maxs[key] = Number.isFinite(hi) && hi > lo ? hi : mins[key] + 1;
   }
 
-  const toVec = (r: Record<string, string | number>): number[] =>
+  const toVec = (feat: FiveSensorValues): number[] =>
     SENSOR_KEYS.map((key) => {
-      const val = Number(r[key]) || 0;
-      if (!normalize) return val;
-      return (val - mins[key]) / (maxs[key] - mins[key]);
+      const norm = normalize ? (feat[key] - mins[key]) / (maxs[key] - mins[key]) : feat[key];
+      return norm * weightsMap[key];
     });
 
-  const preparedTrain = trainRows
-    .filter((r) => r[labelColumn] !== undefined && String(r[labelColumn]).trim() !== '')
-    .map((r) => ({
-      vec: toVec(r),
-      code: normalizeLabelToConditionCode(String(r[labelColumn])),
+  const preparedTrain = trainFeats
+    .filter((item) => item.row[labelColumn] !== undefined && String(item.row[labelColumn]).trim() !== '')
+    .map((item) => ({
+      vec: toVec(item.feat),
+      code: normalizeLabelToConditionCode(String(item.row[labelColumn])),
     }));
 
   if (!preparedTrain.length) {
@@ -421,8 +585,8 @@ export function runSoilKnnClassification(
 
   const effK = Math.max(1, Math.min(k, preparedTrain.length));
 
-  const classified: ClassifiedSoilRow[] = testRows.map((row, idx) => {
-    const vec = toVec(row);
+  const classified: ClassifiedSoilRow[] = testFeats.map(({ row, delta, feat }, idx) => {
+    const vec = toVec(feat);
     const dists = preparedTrain.map((tr) => {
       let sumSq = 0;
       for (let i = 0; i < vec.length; i++) {
@@ -435,29 +599,37 @@ export function runSoilKnnClassification(
     dists.sort((a, b) => a.dist - b.dist);
     const nearest = dists.slice(0, effK);
 
-    const weights: Record<SoilConditionCode, number> = {
-      KERING: 0,
-      MENGURAI: 0,
+    const voteWeights: Record<SoilConditionCode, number> = {
       SUBUR: 0,
+      TERCEMAR: 0,
       RUSAK: 0,
     };
     let totalW = 0;
     for (const n of nearest) {
       const w = 1 / (n.dist + 1e-6);
-      weights[n.code] += w;
+      voteWeights[n.code] += w;
       totalW += w;
     }
 
     let bestCode: SoilConditionCode = nearest[0].code;
     let bestW = -1;
     for (const code of SOIL_CONDITION_CODES) {
-      if (weights[code] > bestW) {
-        bestW = weights[code];
+      if (voteWeights[code] > bestW) {
+        bestW = voteWeights[code];
         bestCode = code;
       }
     }
 
     const confidence = Math.min(100, Math.round((bestW / (totalW || 1)) * 1000) / 10);
+    const isMq2Elevated = delta.mq2 >= 50;
+    const mq2ValidatorLabel =
+      bestCode === 'SUBUR'
+        ? isMq2Elevated
+          ? 'MQ-2 Naik (Validator)'
+          : 'Normal'
+        : isMq2Elevated
+        ? 'Tervalidasi MQ-2'
+        : 'MQ-2 Rendah';
 
     return {
       ...row,
@@ -470,6 +642,12 @@ export function runSoilKnnClassification(
       mq4: Number(row.mq4) || 0,
       mq8: Number(row.mq8) || 0,
       mq135: Number(row.mq135) || 0,
+      delta_mq2: delta.mq2,
+      delta_mq3: delta.mq3,
+      delta_mq4: delta.mq4,
+      delta_mq8: delta.mq8,
+      delta_mq135: delta.mq135,
+      MQ2_Validator: mq2ValidatorLabel,
       Predicted_Code: bestCode,
       Predicted_Class: SOIL_CONDITIONS[bestCode].name,
       Confidence: confidence,

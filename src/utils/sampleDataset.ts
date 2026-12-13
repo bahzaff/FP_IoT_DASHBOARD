@@ -100,18 +100,23 @@ export function generateSample1080Dataset(): Record<string, string | number>[] {
 }
 
 /**
- * Generates a balanced 160-row labeled training dataset (40 per class G0–G3) for Client-Side KNN
+ * Generates a balanced 150-row labeled training dataset (50 per class: SUBUR, TERCEMAR, RUSAK)
+ * using realistic Baseline + Sampling columns so KNN works accurately in Delta-Baseline mode.
  */
 export function generateTrainingDataset(): Record<string, string | number>[] {
   const rows: Record<string, string | number>[] = [];
-  const groups: SoilGroupCode[] = ['G0', 'G1', 'G2', 'G3'];
+  const specs: { code: SoilGroupCode; label: 'SUBUR' | 'TERCEMAR' | 'RUSAK' }[] = [
+    { code: 'G2', label: 'SUBUR' },
+    { code: 'G1', label: 'TERCEMAR' },
+    { code: 'G3', label: 'RUSAK' },
+  ];
 
-  groups.forEach((g, gIdx) => {
-    const p = SOIL_GROUP_PROFILES[g];
-    for (let i = 0; i < 40; i++) {
-      const seed = gIdx * 500 + i * 13 + 99;
+  specs.forEach((spec, sIdx) => {
+    const p = SOIL_GROUP_PROFILES[spec.code];
+    for (let i = 0; i < 50; i++) {
+      const seed = sIdx * 500 + i * 13 + 99;
       const sampleVal = (target: number, spread: number, k: number) =>
-        Math.max(40, Math.min(1023, Math.round(target + seededNoise(seed + k) * spread * 1.15)));
+        Math.max(40, Math.min(1023, Math.round(target + seededNoise(seed + k) * spread * 1.1)));
 
       rows.push({
         mq2: sampleVal(p.target.mq2, p.spread.mq2, 1),
@@ -119,7 +124,12 @@ export function generateTrainingDataset(): Record<string, string | number>[] {
         mq4: sampleVal(p.target.mq4, p.spread.mq4, 3),
         mq8: sampleVal(p.target.mq8, p.spread.mq8, 4),
         mq135: sampleVal(p.target.mq135, p.spread.mq135, 5),
-        label: g,
+        base_mq2: p.baseline.mq2,
+        base_mq3: p.baseline.mq3,
+        base_mq4: p.baseline.mq4,
+        base_mq8: p.baseline.mq8,
+        base_mq135: p.baseline.mq135,
+        label: spec.label,
       });
     }
   });

@@ -168,12 +168,11 @@ export interface SensorStatsItem {
 // Classification types
 export type ClassificationMode = 'rule' | 'knn';
 
-export type SoilConditionCode = 'KERING' | 'MENGURAI' | 'SUBUR' | 'RUSAK';
+export type SoilConditionCode = 'SUBUR' | 'TERCEMAR' | 'RUSAK';
 
 export const SOIL_CONDITION_CODES: SoilConditionCode[] = [
-  'KERING',
-  'MENGURAI',
   'SUBUR',
+  'TERCEMAR',
   'RUSAK',
 ];
 
@@ -185,54 +184,48 @@ export interface SoilConditionMeta {
 }
 
 export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
-  KERING: {
-    code: 'KERING',
-    name: 'Tanah Kering',
-    description: 'Semua 5 sensor rendah (mendekati baseline, minim aktivitas penguraian).',
-    color: 'var(--kelas-kering)',
-  },
-  MENGURAI: {
-    code: 'MENGURAI',
-    name: 'Tanah Mengurai',
-    description: 'MQ-3 tinggi & MQ-135 sedang–tinggi (proses penguraian organik/kompos).',
-    color: 'var(--kelas-mengurai)',
-  },
   SUBUR: {
     code: 'SUBUR',
-    name: 'Tanah Subur',
-    description: 'MQ-135 sedang–tinggi, sementara MQ-2, MQ-3, MQ-4, MQ-8 rendah (matang & sehat).',
+    name: 'Tanah Normal / Subur',
+    description: 'Parameter utama MQ-135 bagus/stabil, sementara selisih MQ-3 (alkohol) dan MQ-4 (metana) tetap rendah.',
     color: 'var(--kelas-subur)',
+  },
+  TERCEMAR: {
+    code: 'TERCEMAR',
+    name: 'Tanah Tercemar',
+    description: 'Parameter utama MQ-3 (alkohol/VOC) naik signifikan dari baseline. MQ-2 berperan sebagai validator.',
+    color: 'var(--kelas-tercemar)',
   },
   RUSAK: {
     code: 'RUSAK',
     name: 'Tanah Rusak',
-    description: 'MQ-4, MQ-8, & MQ-2 tinggi, MQ-135 ikut naik (terlalu basah/anaerobik/membusuk).',
+    description: 'Parameter utama MQ-4 (gas metana/CH4) naik signifikan dari baseline. MQ-2 berperan sebagai validator.',
     color: 'var(--kelas-rusak)',
   },
 };
 
 export interface SoilRuleThresholds {
   useDeltaBaseline: boolean;
-  anaerobicHighThreshold: number; // MQ-4 / MQ-8 / MQ-2 high -> G3 Tanah Rusak
-  decomposingMq3Threshold: number; // MQ-3 high -> G1 Tanah Mengurai
-  bioMq135Threshold: number; // MQ-135 medium-high -> G1 / G2
-  cleanLowCeiling: number; // Max ceiling for MQ-2/3/4/8 in G2 Tanah Subur
+  methaneMq4Threshold: number; // Parameter utama Tanah Rusak (MQ-4 metana)
+  alcoholMq3Threshold: number; // Parameter utama Tanah Tercemar (MQ-3 alkohol)
+  normalMq135Target: number; // Parameter utama Tanah Normal/Subur (MQ-135)
+  mq2ValidatorThreshold: number; // MQ-2 sebagai validator saja (bukan pemicu utama)
 }
-
-export const DEFAULT_RAW_RULE_THRESHOLDS: SoilRuleThresholds = {
-  useDeltaBaseline: false,
-  anaerobicHighThreshold: 360,
-  decomposingMq3Threshold: 300,
-  bioMq135Threshold: 330,
-  cleanLowCeiling: 260,
-};
 
 export const DEFAULT_DELTA_RULE_THRESHOLDS: SoilRuleThresholds = {
   useDeltaBaseline: true,
-  anaerobicHighThreshold: 220,
-  decomposingMq3Threshold: 170,
-  bioMq135Threshold: 110,
-  cleanLowCeiling: 120,
+  methaneMq4Threshold: 80,
+  alcoholMq3Threshold: 80,
+  normalMq135Target: 20,
+  mq2ValidatorThreshold: 50,
+};
+
+export const DEFAULT_RAW_RULE_THRESHOLDS: SoilRuleThresholds = {
+  useDeltaBaseline: false,
+  methaneMq4Threshold: 360,
+  alcoholMq3Threshold: 320,
+  normalMq135Target: 220,
+  mq2ValidatorThreshold: 340,
 };
 
 export interface CsvImportSummary {
@@ -257,6 +250,12 @@ export interface ClassifiedSoilRow extends Record<string, string | number | unde
   mq4: number;
   mq8: number;
   mq135: number;
+  delta_mq2?: number;
+  delta_mq3?: number;
+  delta_mq4?: number;
+  delta_mq8?: number;
+  delta_mq135?: number;
+  MQ2_Validator: string;
   Predicted_Code: SoilConditionCode;
   Predicted_Class: string;
   Confidence: number;
@@ -282,9 +281,8 @@ export interface SensorProfileRow {
 export interface ConditionProfileRow {
   sensor: string;
   sensorKey: SensorKey;
-  KERING: number;
-  MENGURAI: number;
   SUBUR: number;
+  TERCEMAR: number;
   RUSAK: number;
 }
 
@@ -301,6 +299,8 @@ export interface LocationDiagnosis {
   highestSensorKey: SensorKey;
   highestSensorAvg: number;
   sensorAverages: Record<SensorKey, number>;
+  sensorDeltas: Record<SensorKey, number>;
+  mq2ValidatedPct: number;
   reasonSummary: string;
 }
 

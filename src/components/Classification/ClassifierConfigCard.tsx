@@ -145,8 +145,8 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
           <span className="ml-2 font-normal text-muted">arti tiap kelas, ambang, pengaturan KNN</span>
         </summary>
         <div className="mt-4 space-y-5">
-      {/* 4 Soil Condition Classes Legend (Independent from G0-G3 Location Names) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
+      {/* 3 Soil Condition Classes Legend (Independent from G0-G3 Location Names) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
         {SOIL_CONDITION_CODES.map((code) => {
           const cond = SOIL_CONDITIONS[code];
           return (
@@ -178,8 +178,10 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="rounded accent-leaf"
               />
               <span>
-                Gunakan <strong>Delta terhadap Baseline Awal</strong>{' '}
-                {!hasBaselineColumns && '(memakai fallback baseline standar jika kolom base_mq* tidak ada)'}
+                Gunakan <strong>Gap (Sampling − Baseline)</strong>{' '}
+                {hasBaselineColumns
+                  ? '(memakai kolom base_mq* / fase baseline)'
+                  : '(otomatis memakai rata-rata fase baseline tiap sesi/lokasi)'}
               </span>
             </label>
 
@@ -195,74 +197,82 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-danger block">
-                Tanah Rusak · MQ-4 / MQ-8 / MQ-2 ≥
+                Tanah Rusak · {thresholds.useDeltaBaseline ? 'Δ MQ-4 (Metana) ≥' : 'MQ-4 (Metana) ≥'}
               </label>
               <input
                 type="number"
-                value={thresholds.anaerobicHighThreshold}
+                value={thresholds.methaneMq4Threshold}
                 onChange={(e) =>
                   onThresholdsChange({
                     ...thresholds,
-                    anaerobicHighThreshold: Number(e.target.value),
+                    methaneMq4Threshold: Number(e.target.value),
                   })
                 }
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
-              <span className="text-[10px] text-muted block">Ambang gas anaerobik/pembusukan</span>
+              <span className="text-[10px] text-muted block">
+                Parameter utama Tanah Rusak (gas metana tinggi)
+              </span>
             </div>
 
             <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-soil block">
-                Tanah Mengurai · MQ-3 ≥
+                Tanah Tercemar · {thresholds.useDeltaBaseline ? 'Δ MQ-3 (Alkohol) ≥' : 'MQ-3 (Alkohol) ≥'}
               </label>
               <input
                 type="number"
-                value={thresholds.decomposingMq3Threshold}
+                value={thresholds.alcoholMq3Threshold}
                 onChange={(e) =>
                   onThresholdsChange({
                     ...thresholds,
-                    decomposingMq3Threshold: Number(e.target.value),
+                    alcoholMq3Threshold: Number(e.target.value),
                   })
                 }
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
-              <span className="text-[10px] text-muted block">Ambang alkohol/VOC penguraian</span>
+              <span className="text-[10px] text-muted block">
+                Parameter utama Tanah Tercemar (alkohol / VOC tinggi)
+              </span>
             </div>
 
             <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-leaf block">
-                Tanah Subur · MQ-135 ≥
+                Tanah Normal / Subur · {thresholds.useDeltaBaseline ? 'Δ MQ-135 ≥' : 'MQ-135 ≥'}
               </label>
               <input
                 type="number"
-                value={thresholds.bioMq135Threshold}
+                value={thresholds.normalMq135Target}
                 onChange={(e) =>
                   onThresholdsChange({
                     ...thresholds,
-                    bioMq135Threshold: Number(e.target.value),
+                    normalMq135Target: Number(e.target.value),
                   })
                 }
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
-              <span className="text-[10px] text-muted block">Ambang aktivitas biologis CO2/NH3</span>
+              <span className="text-[10px] text-muted block">
+                Parameter utama Tanah Normal / Subur (CO₂/NH₃ biologis)
+              </span>
             </div>
 
             <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
               <label className="text-[11px] font-bold text-muted block">
-                Batas Rendah MQ-2/3/4/8 &lt;
+                Validator MQ-2 · {thresholds.useDeltaBaseline ? 'Δ MQ-2 ≥' : 'MQ-2 ≥'}
               </label>
               <input
                 type="number"
-                value={thresholds.cleanLowCeiling}
+                value={thresholds.mq2ValidatorThreshold}
                 onChange={(e) =>
                   onThresholdsChange({
                     ...thresholds,
-                    cleanLowCeiling: Number(e.target.value),
+                    mq2ValidatorThreshold: Number(e.target.value),
                   })
                 }
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
-              <span className="text-[10px] text-muted block">Batas atas sensor rendah (Kering/Subur)</span>
+              <span className="text-[10px] text-muted block">
+                Hanya validator penguat keyakinan, bukan pemicu utama
+              </span>
             </div>
           </div>
         </div>
@@ -271,7 +281,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2 rounded-2xl bg-inset border border-line p-4 space-y-3">
             <div className="text-xs font-bold text-ink">
-              Dataset Training Referensi KNN (G0–G3)
+              Dataset Training Referensi KNN (3 Kondisi Tanah)
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -282,7 +292,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                     : 'bg-panel border-line text-ink'
                 }`}
               >
-                Training Bawaan (160 baris seimbang G0–G3)
+                Training Bawaan (150 baris: Subur / Tercemar / Rusak)
               </button>
               <button
                 onClick={() => trainInputRef.current?.click()}

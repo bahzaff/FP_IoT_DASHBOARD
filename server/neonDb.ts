@@ -99,7 +99,7 @@ export function createNeonClient(rawDatabaseUrl: string) {
     `;
 
     await sql`
-      CREATE TABLE IF NOT EXISTS soil_groups (
+      CREATE TABLE IF NOT EXISTS soil (
         code TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         description TEXT NOT NULL,
@@ -135,7 +135,7 @@ export function createNeonClient(rawDatabaseUrl: string) {
 
     const groupRows = await sql`
       SELECT code, name, description, color
-      FROM soil_groups
+      FROM soil
       ORDER BY code ASC
     `;
 
@@ -241,7 +241,7 @@ export function createNeonClient(rawDatabaseUrl: string) {
     await ensureTables();
     for (const g of groups) {
       await sql`
-        INSERT INTO soil_groups (code, name, description, color, updated_at)
+        INSERT INTO soil (code, name, description, color, updated_at)
         VALUES (${g.code}, ${g.name}, ${g.description}, ${g.color}, NOW())
         ON CONFLICT (code) DO UPDATE SET
           name = EXCLUDED.name,
