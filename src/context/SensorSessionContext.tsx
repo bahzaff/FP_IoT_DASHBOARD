@@ -42,6 +42,9 @@ import { rowIdFor, toDatasetRow } from '../utils/dataSource';
 import { SensorStabilityItem, useExperimentTimer } from '../hooks/useExperimentTimer';
 import { useSensorStream } from '../hooks/useSensorStream';
 
+/** 'resume' melanjutkan dari baris yang sudah terekam, 'restart' menghapusnya dan mulai dari 0 */
+export type RecordMode = 'resume' | 'restart';
+
 interface SensorSessionContextValue {
   // Theme & Clock
   theme: 'dark' | 'light';
@@ -91,6 +94,12 @@ interface SensorSessionContextValue {
   isTimerRunning: boolean;
   remainingSec: number;
   formattedRemaining: string;
+  /** Stopwatch Baseline / Sampling yang sedang berjalan */
+  formattedRecordElapsed: string;
+  /** Waktu (ms) paket valid terakhir masuk; null bila belum ada */
+  lastDataAt: number | null;
+  /** Baris yang belum terkonfirmasi tersimpan di database (0 = semua aman) */
+  unsyncedCount: number;
   purgingElapsedSec: number;
   preheatDurationSec: number;
   setPreheatDurationSec: (s: number) => void;
@@ -99,8 +108,8 @@ interface SensorSessionContextValue {
   warmedUp: boolean;
   startPreheating: (s?: number) => void;
   skipPreheating: () => void;
-  startBaselinePhase: () => void;
-  startSamplingPhase: () => void;
+  startBaselinePhase: (mode?: RecordMode) => void;
+  startSamplingPhase: (mode?: RecordMode) => void;
   startPurgingPhase: (s?: number) => void;
   extendPurging: (extra?: number) => void;
   pauseOrResumePhase: () => void;
@@ -159,7 +168,29 @@ const SensorSessionContext = createContext<SensorSessionContextValue | null>(nul
 
 const WINDOW_LIMIT = 90; // 90 points @ 2s = 3 minutes
 const BASELINE_TARGET_ROWS = 15; // 30 seconds @ 2s
-const SAMPLING_TARGET_ROWS = 90; // 180 seconds @ 2s
+const SAMPLING_TARGET_ROWS = 45; // 90 seconds @ 2s (samakan dengan SAMPLING_TARGET di ExperimentWorkflowPanel)
+
+const WARM_KEY = 'soil-mq5-warm';
+const WARM_GRACE_MS = 5 * 60 * 1000; // sensor dianggap masih panas bila data terakhir < 5 menit lalu
+
+function writeWarmMark(source: 'device' | 'simulator') {
+  try {
+    window.localStorage.setItem(WARM_KEY, JSON.stringify({ source, at: Date.now() }));
+  } catch {
+    // abaikan
+  }
+}
+
+function readWarmMark(source: 'device' | 'simulator'): boolean {
+  try {
+    const raw = window.localStorage.getItem(WARM_KEY);
+    if (!raw) return false;
+    const mark = JSON.parse(raw) as { source?: string; at?: number };
+    return mark.source === source && typeof mark.at === 'number' && Date.now() - mark.at < WARM_GRACE_MS;
+  } catch {
+    return false;
+  }
+}
 
 function buildEmptyStats(): Record<SensorKey, SensorStatsItem> {
   const obj = {} as Record<SensorKey, SensorStatsItem>;
@@ -221,12 +252,41 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     acquisitionStorage.loadActiveSession()
   );
   const [allRecordedRows, setAllRecordedRows] = useState<SensorReadingRow[]>([]);
+  const logbookRef = useRef(logbook);
+  logbookRef.current = logbook;
+  const allRowsRef = useRef(allRecordedRows);
+  allRowsRef.current = allRecordedRows;
   const [remoteConfig, setRemoteConfigState] = useState<RemoteBackendConfig>(() =>
     acquisitionStorage.loadRemoteConfig()
   );
   const [dbConnected, setDbConnected] = useState<boolean>(false);
   const [isSyncingDb, setIsSyncingDb] = useState<boolean>(false);
   const hasHydratedNeonRef = useRef<boolean>(false);
+  // Penjaga sinkronisasi: data lokal yang belum pasti tersimpan di Neon tidak boleh ditimpa data lama
+  const pendingRowIdsRef = useRef<Set<string>>(new Set());
+  const deletedRowIdsRef = useRef<Set<string>>(new Set());
+  const logbookDirtyRef = useRef<boolean>(false);
+  const logbookVersionRef = useRef<number>(0);
+  // Jumlah baris yang belum terkonfirmasi tersimpan di Neon (untuk status di layar)
+  const [unsyncedCount, setUnsyncedCount] = useState<number>(0);
+  const syncPendingCount = useCallback(() => setUnsyncedCount(pendingRowIdsRef.current.size), []);
+
+  const pushRow = useCallback((row: SensorReadingRow) => {
+    pendingRowIdsRef.current.add(row.id);
+    syncPendingCount();
+    void acquisitionStorage.pushReadingToNeon(row).then((ok) => {
+      if (ok) pendingRowIdsRef.current.delete(row.id);
+      syncPendingCount();
+    });
+  }, [syncPendingCount]);
+
+  const forgetRows = useCallback((ids: string[]) => {
+    for (const id of ids) {
+      deletedRowIdsRef.current.add(id);
+      pendingRowIdsRef.current.delete(id);
+    }
+    syncPendingCount();
+  }, [syncPendingCount]);
 
   const refreshFromNeon = useCallback(async () => {
     setIsSyncingDb(true);
@@ -234,11 +294,27 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       const state = await acquisitionStorage.fetchNeonState();
       setDbConnected(state.connected);
       if (state.connected) {
-        if (state.readings.length > 0) {
-          setAllRecordedRows(state.readings);
-          void acquisitionStorage.replaceAllReadings(state.readings);
-        }
-        if (state.logbook.length > 0) {
+        const remoteRows = state.readings.filter((r) => !deletedRowIdsRef.current.has(r.id));
+        const remoteIds = new Set(remoteRows.map((r) => r.id));
+        setAllRecordedRows((prev) => {
+          // Baris lokal yang belum terkonfirmasi di Neon tetap dipakai dan dikirim ulang
+          const unsynced = prev.filter((r) => pendingRowIdsRef.current.has(r.id) && !remoteIds.has(r.id));
+          for (const row of unsynced) pushRow(row);
+          for (const id of remoteIds) pendingRowIdsRef.current.delete(id);
+          if (remoteRows.length === 0 && unsynced.length === 0) return prev;
+          const merged = [...remoteRows, ...unsynced];
+          void acquisitionStorage.replaceAllReadings(merged);
+          return merged;
+        });
+        // Updater di atas jalan saat render berikutnya; hitung ulang setelahnya
+        window.setTimeout(syncPendingCount, 0);
+        if (logbookDirtyRef.current) {
+          // Push sebelumnya gagal atau belum selesai: kirim ulang versi lokal, jangan ambil versi Neon
+          const version = logbookVersionRef.current;
+          void acquisitionStorage.pushLogbookToNeon(logbookRef.current).then((ok) => {
+            if (ok && version === logbookVersionRef.current) logbookDirtyRef.current = false;
+          });
+        } else if (state.logbook.length > 0) {
           setLogbook((prev) => {
             const map = new Map(state.logbook.map((item) => [item.code, item]));
             return prev.map((tpl) => {
@@ -263,7 +339,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       hasHydratedNeonRef.current = true;
       setIsSyncingDb(false);
     }
-  }, []);
+  }, [pushRow, syncPendingCount]);
 
   // Hydrate from IndexedDB first (instant), then sync latest from Neon PostgreSQL
   useEffect(() => {
@@ -279,8 +355,13 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     acquisitionStorage.saveLogbook(logbook);
     if (!dbConnected || !hasHydratedNeonRef.current) return;
+    logbookDirtyRef.current = true;
+    const version = ++logbookVersionRef.current;
     const t = window.setTimeout(() => {
-      void acquisitionStorage.pushLogbookToNeon(logbook);
+      void acquisitionStorage.pushLogbookToNeon(logbook).then((ok) => {
+        // Baru boleh ditimpa data Neon setelah versi terakhir benar-benar tersimpan
+        if (ok && version === logbookVersionRef.current) logbookDirtyRef.current = false;
+      });
     }, 900);
     return () => window.clearTimeout(t);
   }, [logbook, dbConnected]);
@@ -337,6 +418,8 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   // Live stream state
   const [liveWindow, setLiveWindow] = useState<SensorReadingRow[]>([]);
   const [currentValues, setCurrentValues] = useState<FiveSensorValues | null>(null);
+  // Kapan paket valid terakhir masuk, untuk peringatan "data macet"
+  const [lastDataAt, setLastDataAt] = useState<number | null>(null);
   const [sensorStats, setSensorStats] = useState<Record<SensorKey, SensorStatsItem>>(buildEmptyStats);
   const [rawLogs, setRawLogs] = useState<RawPayloadLog[]>([]);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
@@ -440,8 +523,16 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, []);
 
-  // Heater sensor tetap hangat antar sesi selama koneksi yang sama
+  // Heater sensor tetap hangat antar sesi. Status hangat disimpan di browser supaya
+  // refresh halaman atau putus sebentar (< 5 menit) tidak memaksa pemanasan ulang.
   const [warmedUp, setWarmedUp] = useState<boolean>(false);
+  const warmedUpRef = useRef(false);
+  warmedUpRef.current = warmedUp;
+  const connectionModeRef = useRef<ConnectionMode>('disconnected');
+  const markWarm = useCallback((mode: ConnectionMode) => {
+    if (mode === 'disconnected') return;
+    writeWarmMark(mode === 'simulator' ? 'simulator' : 'device');
+  }, []);
 
   // 4-Phase Experiment Timer
   const timer = useExperimentTimer({
@@ -450,6 +541,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     onPhaseTimerComplete: (finishedPhase) => {
       if (finishedPhase === 'preheating') {
         setWarmedUp(true);
+        markWarm(connectionModeRef.current);
         setAlertMessage('Pemanasan selesai. Lanjut ke langkah 3: Baseline.');
       } else if (finishedPhase === 'baseline') {
         lockBaselineFromBuffer(activeSessionRef.current);
@@ -473,6 +565,36 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     phaseRef.current = timer.phase;
     timerRunningRef.current = timer.isRunning;
   }, [timer.phase, timer.isRunning]);
+
+  // Status sesi mengikuti data yang benar-benar ada: 45 baris Sampling tersimpan = sesi selesai.
+  // Angka hanya boleh naik di sini, supaya data yang belum termuat tidak membuat sesi mundur.
+  useEffect(() => {
+    if (!allRecordedRows.length) return;
+    const counts = new Map<string, { n: number; last: SensorReadingRow }>();
+    for (const r of allRecordedRows) {
+      if (r.phase !== 'sampling') continue;
+      counts.set(r.session_code, { n: (counts.get(r.session_code)?.n ?? 0) + 1, last: r });
+    }
+    setLogbook((prev) => {
+      let changed = false;
+      const next = prev.map((e) => {
+        if (phaseRef.current === 'sampling' && e.code === activeSessionRef.current) return e;
+        const c = counts.get(e.code);
+        if (!c) return e;
+        const n = Math.max(c.n, e.sampleCount);
+        const done = e.completed || n >= SAMPLING_TARGET_ROWS;
+        if (n === e.sampleCount && done === e.completed) return e;
+        changed = true;
+        return {
+          ...e,
+          sampleCount: n,
+          completed: done,
+          endTime: e.endTime || (done ? c.last.timeLabel : ''),
+        };
+      });
+      return changed ? next : prev;
+    });
+  }, [allRecordedRows]);
 
   // Auto-refresh from Neon every 15s when idle so teammates on localhost stay synced
   useEffect(() => {
@@ -519,6 +641,9 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       if (!parsed.valid || !parsed.values) return;
+
+      setLastDataAt(Date.now());
+      if (warmedUpRef.current) markWarm(source);
 
       const vals = parsed.values;
       const sessionCode = activeSessionRef.current;
@@ -581,7 +706,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         return next;
       });
 
-      // Guided Experiment Auto-Recording for Baseline (target 15) & Sampling (target 90)
+      // Guided Experiment Auto-Recording for Baseline (target 15) & Sampling (target 45)
       if (timerRunningRef.current && currentPhase === 'baseline') {
         if (baselineBufferRef.current.length < BASELINE_TARGET_ROWS) {
           baselineBufferRef.current.push(vals);
@@ -589,7 +714,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
 
           setAllRecordedRows((prev) => [...prev, row]);
           void acquisitionStorage.saveReading(row);
-          void acquisitionStorage.pushReadingToNeon(row);
+          pushRow(row);
 
           setLogbook((prev) =>
             prev.map((e) => (e.code === sessionCode ? { ...e, baselineCount: bCount } : e))
@@ -607,7 +732,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
 
           setAllRecordedRows((prev) => [...prev, row]);
           void acquisitionStorage.saveReading(row);
-          void acquisitionStorage.pushReadingToNeon(row);
+          pushRow(row);
 
           setLogbook((prev) =>
             prev.map((e) => (e.code === sessionCode ? { ...e, sampleCount: sCount } : e))
@@ -620,7 +745,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
     },
-    [timer, lockBaselineFromBuffer, finalizeSamplingPhase]
+    [timer, lockBaselineFromBuffer, finalizeSamplingPhase, pushRow, markWarm]
   );
 
   // Unified Sensor Stream Hook (WiFi / Serial / 2s Simulator)
@@ -632,13 +757,18 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     onError: (msg) => setAlertMessage(msg),
   });
 
-  // Ganti/putus koneksi: hentikan fase dan buang data live lama (jangan campur sumber)
+  // Ganti/putus koneksi: hentikan fase dan buang data live lama (jangan campur sumber).
+  // Data yang sudah terekam tetap aman dan bisa dilanjutkan. Status hangat dipertahankan
+  // bila sumbernya sama dan data terakhir masuk kurang dari 5 menit lalu.
   useEffect(() => {
+    const mode = stream.connectionMode;
+    connectionModeRef.current = mode;
     timer.stopPhase();
-    setWarmedUp(false);
     setCurrentValues(null);
+    setLastDataAt(null);
     setLiveWindow([]);
     setSensorStats(buildEmptyStats());
+    setWarmedUp(mode === 'disconnected' ? false : readWarmMark(mode === 'simulator' ? 'simulator' : 'device'));
   }, [stream.connectionMode]);
 
   // Fase tidak boleh jalan tanpa sumber data yang dipilih sadar oleh pengguna
@@ -659,53 +789,122 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!requireConnection()) return;
     timer.skipPreheating();
     setWarmedUp(true);
-  }, [requireConnection, timer]);
+    markWarm(stream.connectionMode);
+  }, [requireConnection, timer, markWarm, stream.connectionMode]);
 
-  // Guided Phase Starters
-  const startBaselinePhase = useCallback(() => {
-    if (!requireConnection()) return;
-    baselineBufferRef.current = [];
-    setLogbook((prev) =>
-      prev.map((e) =>
-        e.code === activeSessionCode
-          ? { ...e, date: e.date || formatLocalDate(new Date()), baselineCount: 0 }
-          : e
-      )
-    );
-    timer.startBaseline();
-  }, [activeSessionCode, timer, requireConnection]);
+  // Hapus baris satu fase dari sesi aktif (lokal + Neon), dipakai saat "Ulangi dari 0"
+  const dropPhaseRows = useCallback(
+    (code: SessionCode, phaseName: 'baseline' | 'sampling') => {
+      const doomed = allRowsRef.current.filter((r) => r.session_code === code && r.phase === phaseName);
+      forgetRows(doomed.map((r) => r.id));
+      setAllRecordedRows((prev) => {
+        const kept = prev.filter((r) => !(r.session_code === code && r.phase === phaseName));
+        void acquisitionStorage.replaceAllReadings(kept);
+        return kept;
+      });
+      void acquisitionStorage.deleteNeonSession(code, phaseName);
+    },
+    [forgetRows]
+  );
 
-  const startSamplingPhase = useCallback(() => {
-    if (!requireConnection()) return;
-    const startNow = formatClockTime(new Date());
-    const today = formatLocalDate(new Date());
-    // Clear previous sampling rows of this session if user is re-running it
-    setAllRecordedRows((prev) => {
-      const kept = prev.filter(
-        (r) => !(r.session_code === activeSessionCode && r.phase === 'sampling')
+  const phaseRowsOf = useCallback(
+    (code: SessionCode, phaseName: 'baseline' | 'sampling') =>
+      allRowsRef.current.filter((r) => r.session_code === code && r.phase === phaseName),
+    []
+  );
+
+  // Guided Phase Starters. mode 'resume' melanjutkan dari baris yang sudah ada.
+  const startBaselinePhase = useCallback(
+    (mode: RecordMode = 'restart') => {
+      if (!requireConnection()) return;
+      const code = activeSessionCode;
+      if (mode === 'resume') {
+        const existing = phaseRowsOf(code, 'baseline').slice(-BASELINE_TARGET_ROWS);
+        baselineBufferRef.current = existing.map((r) => ({
+          mq2: r.mq2,
+          mq3: r.mq3,
+          mq4: r.mq4,
+          mq8: r.mq8,
+          mq135: r.mq135,
+        }));
+        if (baselineBufferRef.current.length >= BASELINE_TARGET_ROWS) {
+          lockBaselineFromBuffer(code);
+          return;
+        }
+        setLogbook((prev) =>
+          prev.map((e) =>
+            e.code === code
+              ? { ...e, date: e.date || formatLocalDate(new Date()), baselineCount: baselineBufferRef.current.length }
+              : e
+          )
+        );
+        timer.startBaseline(true);
+        return;
+      }
+      dropPhaseRows(code, 'baseline');
+      baselineBufferRef.current = [];
+      setLogbook((prev) =>
+        prev.map((e) =>
+          e.code === code
+            ? { ...e, date: e.date || formatLocalDate(new Date()), baselineCount: 0, baseline: null }
+            : e
+        )
       );
-      void acquisitionStorage.replaceAllReadings(kept);
-      return kept;
-    });
-    void acquisitionStorage.deleteNeonSession(activeSessionCode, 'sampling');
-    samplingCountRef.current = 0;
-    setSensorStats(buildEmptyStats());
-    setLogbook((prev) =>
-      prev.map((e) =>
-        e.code === activeSessionCode
-          ? {
-              ...e,
-              date: today,
-              startTime: startNow,
-              endTime: '',
-              sampleCount: 0,
-              completed: false,
-            }
-          : e
-      )
-    );
-    timer.startSampling();
-  }, [activeSessionCode, timer, requireConnection]);
+      timer.startBaseline(false);
+    },
+    [activeSessionCode, timer, requireConnection, dropPhaseRows, lockBaselineFromBuffer]
+  );
+
+  const startSamplingPhase = useCallback(
+    (mode: RecordMode = 'restart') => {
+      if (!requireConnection()) return;
+      const code = activeSessionCode;
+      const today = formatLocalDate(new Date());
+      if (mode === 'resume') {
+        const have = Math.max(phaseRowsOf(code, 'sampling').length, activeLogEntryRef.current.sampleCount);
+        if (have >= SAMPLING_TARGET_ROWS) {
+          finalizeSamplingPhase(code, have);
+          return;
+        }
+        samplingCountRef.current = have;
+        setLogbook((prev) =>
+          prev.map((e) =>
+            e.code === code
+              ? {
+                  ...e,
+                  date: e.date || today,
+                  startTime: e.startTime || formatClockTime(new Date()),
+                  endTime: '',
+                  sampleCount: have,
+                  completed: false,
+                }
+              : e
+          )
+        );
+        timer.startSampling(true);
+        return;
+      }
+      dropPhaseRows(code, 'sampling');
+      samplingCountRef.current = 0;
+      setSensorStats(buildEmptyStats());
+      setLogbook((prev) =>
+        prev.map((e) =>
+          e.code === code
+            ? {
+                ...e,
+                date: today,
+                startTime: formatClockTime(new Date()),
+                endTime: '',
+                sampleCount: 0,
+                completed: false,
+              }
+            : e
+        )
+      );
+      timer.startSampling(false);
+    },
+    [activeSessionCode, timer, requireConnection, dropPhaseRows, finalizeSamplingPhase]
+  );
 
   const startPurgingPhase = useCallback(
     (customSec?: number) => {
@@ -873,6 +1072,9 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     isTimerRunning: timer.isRunning,
     remainingSec: timer.remainingSec,
     formattedRemaining: timer.formattedRemaining,
+    formattedRecordElapsed: timer.formattedRecordElapsed,
+    lastDataAt,
+    unsyncedCount,
     purgingElapsedSec: timer.purgingElapsedSec,
     preheatDurationSec: timer.preheatDurationSec,
     setPreheatDurationSec: timer.setPreheatDurationSec,

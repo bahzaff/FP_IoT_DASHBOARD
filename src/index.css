@@ -17,6 +17,9 @@
   --danger: 167 34 27;
   --side: 44 66 38;
   --onside: 246 241 231;
+  --live: 150 230 120;
+  --stale: 255 190 80;
+  --onstale: 43 24 0;
 
   --kelas-kering: #c9a66b;
   --kelas-mengurai: #b7791f;

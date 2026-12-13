@@ -145,7 +145,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {connectionMode === 'simulator' && (
           <div
             role="status"
-            className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn px-4 py-2 text-center text-sm font-extrabold text-panel"
+            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn px-4 py-2 text-center text-sm font-extrabold text-panel"
           >
             <TriangleAlert className="h-4 w-4" />
             <span>Mode Simulator: angka ini palsu, bukan dari alat</span>

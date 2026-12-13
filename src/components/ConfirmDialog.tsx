@@ -6,6 +6,8 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** 'danger' untuk aksi yang menghapus data, 'primary' untuk aksi aman */
+  tone?: 'danger' | 'primary';
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -14,6 +16,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmLabel,
   onConfirm,
   onCancel,
+  tone = 'danger',
 }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
@@ -30,7 +33,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <button autoFocus onClick={onCancel} className="btn-secondary">
             Batal
           </button>
-          <button onClick={onConfirm} className="btn-danger">
+          <button onClick={onConfirm} className={tone === 'danger' ? 'btn-danger' : 'btn-primary'}>
             {confirmLabel}
           </button>
         </div>

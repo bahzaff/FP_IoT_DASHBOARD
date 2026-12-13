@@ -8,31 +8,27 @@ export const SessionStatusBar: React.FC = () => {
   const {
     connectionMode,
     isConnecting,
-    currentValues,
     disconnectAll,
     activeSessionCode,
     setActiveSessionCode,
     soilGroups,
+    dbConnected,
     phase,
   } = useSensorSession();
 
   const connected = connectionMode !== 'disconnected';
   const group = soilGroups[getGroupFromSession(activeSessionCode)];
 
+  // Segar atau tidaknya data ditampilkan di StickyControlBar; di sini hanya sumbernya
   const status = isConnecting
     ? 'Menghubungkan…'
     : !connected
     ? 'Alat belum terhubung'
-    : currentValues
-    ? `Data masuk (${MODE_LABEL[connectionMode]})`
-    : `Menunggu data (${MODE_LABEL[connectionMode]})`;
-
-  const dot = !connected ? 'bg-muted' : connectionMode === 'simulator' || !currentValues ? 'bg-warn' : 'bg-leaf';
+    : `Sumber data: ${MODE_LABEL[connectionMode]}`;
 
   return (
     <section className="card !py-2.5 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-sm">
       <div className="flex items-center gap-2 font-bold">
-        <span className={`h-3 w-3 rounded-full ${dot}`} />
         {status}
         {connected && (
           <button onClick={() => void disconnectAll()} className="btn-link !text-xs">
@@ -40,6 +36,9 @@ export const SessionStatusBar: React.FC = () => {
           </button>
         )}
       </div>
+      <span className="text-muted">
+        {dbConnected ? 'Database tersambung' : 'Rekaman disimpan di browser ini saja'}
+      </span>
       <label className="flex items-center gap-2 font-bold">
         Sesi
         <select

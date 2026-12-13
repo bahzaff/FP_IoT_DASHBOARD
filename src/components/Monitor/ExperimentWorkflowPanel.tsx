@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Lock, Pause, Play, Square } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, Lock, RotateCcw, Square, TriangleAlert } from 'lucide-react';
 import { useSensorSession } from '../../context/SensorSessionContext';
 import { SENSOR_META } from '../../types/sensor';
 import { rowSource } from '../../utils/dataSource';
@@ -13,6 +13,20 @@ const STEPS = [
   { name: 'Bersihkan', term: 'purging' },
 ];
 
+export const BASELINE_TARGET = 15;
+export const SAMPLING_TARGET = 45; // 90 detik @ 2 detik
+/** Data dianggap macet bila tidak ada paket selama ini (alat mengirim tiap 2 detik) */
+export const STALL_SEC = 6;
+
+interface PendingConfirm {
+  title: string;
+  /** 'stop' = pesan dihitung ulang tiap render dari jumlah baris terbaru */
+  message: string | 'stop';
+  label: string;
+  tone: 'danger' | 'primary';
+  action: () => void;
+}
+
 export const ExperimentWorkflowPanel: React.FC = () => {
   const {
     connectionMode,
@@ -24,6 +38,7 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     simulatorIntervalMs,
     setSimulatorIntervalMs,
     currentValues,
+    lastDataAt,
     activeSessionCode,
     activeLogEntry,
     allRecordedRows,
@@ -31,11 +46,13 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     phase,
     isTimerRunning,
     formattedRemaining,
+    formattedRecordElapsed,
     remainingSec,
     purgingElapsedSec,
     preheatDurationSec,
     warmedUp,
     startPreheating,
+    skipPreheating,
     startBaselinePhase,
     startSamplingPhase,
     startPurgingPhase,
@@ -46,11 +63,12 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     goToNextSession,
   } = useSensorSession();
 
-  const [confirmRedo, setConfirmRedo] = useState(false);
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
 
   const { baseline, baselineCount, sampleCount, completed, purgingDurationSec } = activeLogEntry;
   const connected = connectionMode !== 'disconnected';
   const sessionRows = allRecordedRows.filter((r) => r.session_code === activeSessionCode);
+  const baselineRows = sessionRows.filter((r) => r.phase === 'baseline').length;
   const samplingRows = Math.max(sampleCount, sessionRows.filter((r) => r.phase === 'sampling').length);
 
   // Baseline simulator tidak boleh dipakai untuk sampel dari alat, dan sebaliknya
@@ -90,24 +108,76 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     return `Selesaikan ${STEPS[Math.max(active, i - 1)].name} dulu`;
   };
 
-  const sampling = () => (samplingRows > 0 ? setConfirmRedo(true) : startSamplingPhase());
+  // ---- Peringatan data macet ----
+  const ageSec = lastDataAt ? Math.floor((Date.now() - lastDataAt) / 1000) : null;
+  const recording = phase === 'baseline' || phase === 'sampling';
+  const stalled = connected && (ageSec === null ? phase !== 'idle' : ageSec >= STALL_SEC);
   const noData = connected && !currentValues;
+  // Jangan mulai/lanjut merekam saat data belum ada atau sedang macet
+  const blocked = noData || stalled;
 
+  // ---- Konfirmasi ----
+  const askRestartSampling = () =>
+    setConfirm({
+      title: `Ulangi Sampling ${activeSessionCode} dari 0?`,
+      message: `${samplingRows} baris Sampling sesi ini akan dihapus${
+        dbConnected ? ', termasuk di database Neon' : ' dari browser ini'
+      }. Tidak bisa dibatalkan. Kalau hanya terputus, pilih "Lanjutkan" saja.`,
+      label: `Hapus ${samplingRows} baris dan ulangi`,
+      tone: 'danger',
+      action: () => startSamplingPhase('restart'),
+    });
+
+  const askRestartBaseline = () =>
+    setConfirm({
+      title: `Ukur ulang Baseline ${activeSessionCode}?`,
+      message: `${baselineRows} baris Baseline lama dihapus${
+        dbConnected ? ', termasuk di database Neon' : ' dari browser ini'
+      }, lalu Baseline diukur dari 0.${
+        samplingRows > 0 ? ` Data Sampling (${samplingRows} baris) tetap ada, tapi dibandingkan dengan Baseline lama.` : ''
+      }`,
+      label: 'Hapus dan ukur ulang',
+      tone: 'danger',
+      action: () => startBaselinePhase('restart'),
+    });
+
+  // Pesan dihitung ulang tiap render, karena rekaman tetap jalan selama dialog terbuka
+  const stopMessage = () => {
+    if (phase === 'preheating') return 'Pemanasan berhenti dan nanti mulai lagi dari awal.';
+    if (phase === 'purging') return `Waktu bersihkan tercatat ${purgingElapsedSec} detik.`;
+    const rows = phase === 'baseline' ? baselineCount : phase === 'sampling' ? sampleCount : 0;
+    return `${rows} baris yang sudah terekam tetap tersimpan. Nanti bisa dilanjutkan dari baris ke-${rows + 1}.`;
+  };
+
+  // Fase selesai sendiri saat dialog Hentikan terbuka: tutup dialognya
+  useEffect(() => {
+    if (phase === 'idle') setConfirm((c) => (c?.message === 'stop' ? null : c));
+  }, [phase]);
+
+  const askStop = () =>
+    setConfirm({
+      title: `Hentikan ${STEPS[active].name}?`,
+      message: 'stop',
+      label: 'Hentikan',
+      tone: 'primary',
+      action: stopPhase,
+    });
+
+  // Jeda/Lanjutkan sudah ada di bar atas; di sini cukup Hentikan
   const stopControls = phase !== 'idle' && (
     <div className="flex gap-2">
-      <button onClick={pauseOrResumePhase} className="btn-secondary">
-        {isTimerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-        {isTimerRunning ? 'Jeda' : 'Lanjutkan'}
-      </button>
-      <button onClick={stopPhase} className="btn-secondary">
+      <button onClick={askStop} className="btn-secondary">
         <Square className="h-4 w-4" />
         Hentikan
       </button>
     </div>
   );
 
-  const timer = (text: string) => (
-    <div className="font-mono text-4xl font-semibold tabular-nums sm:text-5xl">{text}</div>
+  const timer = (text: string, caption?: string) => (
+    <div>
+      <div className="font-mono text-3xl font-semibold tabular-nums sm:text-4xl">{text}</div>
+      {caption && <div className="text-xs text-muted">{caption}</div>}
+    </div>
   );
 
   const progress = (value: number, target: number) => (
@@ -122,6 +192,12 @@ export const ExperimentWorkflowPanel: React.FC = () => {
   );
 
   const primary = 'btn-primary w-full !py-3.5 !text-base sm:w-auto sm:!px-10';
+  const restartLink = (label: string, onClick: () => void) => (
+    <button onClick={onClick} disabled={blocked} className="btn-link min-h-11">
+      <RotateCcw className="h-3.5 w-3.5" />
+      {label}
+    </button>
+  );
 
   let instruction = '';
   let body: React.ReactNode = null;
@@ -154,51 +230,82 @@ export const ExperimentWorkflowPanel: React.FC = () => {
         {timer(
           phase === 'preheating'
             ? formattedRemaining
-            : `${String(preheatDurationSec / 60).padStart(2, '0')}:00`
+            : `${String(preheatDurationSec / 60).padStart(2, '0')}:00`,
+          phase === 'preheating' ? 'Sisa waktu' : undefined
         )}
         {phase === 'idle' ? (
-          <button onClick={() => startPreheating()} className={primary}>
-            Mulai pemanasan
-          </button>
+          <>
+            <button onClick={() => startPreheating()} className={primary}>
+              Mulai pemanasan
+            </button>
+            <button onClick={skipPreheating} className="btn-link min-h-11">
+              Sensor sudah panas? Lewati pemanasan
+            </button>
+          </>
         ) : (
           stopControls
         )}
       </>
     );
   } else if (active === 2) {
+    const partial = phase === 'idle' && !wrongBaseline && baselineRows > 0 && baselineRows < BASELINE_TARGET;
     instruction = wrongBaseline
       ? 'Baseline sesi ini diambil dari sumber lain (Simulator atau alat). Ukur ulang sebelum Sampling.'
-      : 'Isi chamber (wadah uji) dengan udara bersih. Berhenti sendiri di 15 baris.';
+      : partial
+      ? `Baseline sempat berhenti di ${baselineRows} baris. Lanjutkan sampai ${BASELINE_TARGET} baris.`
+      : `Isi chamber (wadah uji) dengan udara bersih. Berhenti sendiri di ${BASELINE_TARGET} baris.`;
     body = (
       <>
-        {phase === 'baseline' && timer(formattedRemaining)}
-        {progress(phase === 'idle' && !baselineOk ? 0 : baselineCount, 15)}
-        {phase === 'idle' ? (
-          <button onClick={startBaselinePhase} disabled={noData} className={primary}>
-            Mulai Baseline (30 detik)
-          </button>
-        ) : (
+        {phase === 'baseline' && timer(formattedRecordElapsed, 'Waktu berjalan')}
+        {progress(phase === 'baseline' ? baselineCount : wrongBaseline ? 0 : baselineRows, BASELINE_TARGET)}
+        {phase !== 'idle' ? (
           stopControls
+        ) : partial ? (
+          <>
+            <button onClick={() => startBaselinePhase('resume')} disabled={blocked} className={primary}>
+              Lanjutkan Baseline (baris {baselineRows + 1}–{BASELINE_TARGET})
+            </button>
+            {restartLink('Ulangi Baseline dari 0', askRestartBaseline)}
+          </>
+        ) : (
+          <button
+            onClick={() => (baselineRows > 0 ? askRestartBaseline() : startBaselinePhase('restart'))}
+            disabled={blocked}
+            className={primary}
+          >
+            {wrongBaseline ? 'Ukur ulang Baseline' : `Mulai Baseline (sampai ${BASELINE_TARGET} baris)`}
+          </button>
         )}
       </>
     );
   } else if (active === 3) {
-    instruction = 'Masukkan sampel tanah ke chamber, lalu tutup. Berhenti sendiri di 90 baris.';
+    const partial = phase === 'idle' && samplingRows > 0 && samplingRows < SAMPLING_TARGET;
+    instruction = partial
+      ? `Sampling sempat berhenti di ${samplingRows} baris. Pastikan sampel tanah masih di chamber, lalu lanjutkan.`
+      : `Masukkan sampel tanah ke chamber, lalu tutup. Berhenti sendiri di ${SAMPLING_TARGET} baris.`;
     body = (
       <>
-        {phase === 'sampling' && timer(formattedRemaining)}
-        {progress(sampleCount, 90)}
-        {phase === 'idle' ? (
+        {phase === 'sampling' && timer(formattedRecordElapsed, 'Waktu berjalan')}
+        {progress(phase === 'sampling' ? sampleCount : samplingRows, SAMPLING_TARGET)}
+        {phase !== 'idle' ? (
+          stopControls
+        ) : partial ? (
           <>
-            <button onClick={sampling} disabled={noData} className={primary}>
-              {samplingRows > 0 ? 'Ulangi Sampling' : 'Mulai Sampling (3 menit)'}
+            <button onClick={() => startSamplingPhase('resume')} disabled={blocked} className={primary}>
+              Lanjutkan Sampling (baris {samplingRows + 1}–{SAMPLING_TARGET})
             </button>
-            <button onClick={startBaselinePhase} disabled={noData} className="btn-link">
-              Ukur ulang Baseline
-            </button>
+            <div className="flex flex-wrap gap-4">
+              {restartLink('Ulangi Sampling dari 0', askRestartSampling)}
+              {restartLink('Ukur ulang Baseline', askRestartBaseline)}
+            </div>
           </>
         ) : (
-          stopControls
+          <>
+            <button onClick={() => startSamplingPhase('restart')} disabled={blocked} className={primary}>
+              Mulai Sampling (sampai {SAMPLING_TARGET} baris)
+            </button>
+            {restartLink('Ukur ulang Baseline', askRestartBaseline)}
+          </>
         )}
       </>
     );
@@ -254,15 +361,11 @@ export const ExperimentWorkflowPanel: React.FC = () => {
         {stopControls}
         <div className="flex flex-wrap gap-4">
           {!canNext && (
-            <button onClick={goToNextSession} className="btn-link">
+            <button onClick={goToNextSession} className="btn-link min-h-11">
               Lanjut Sesi tanpa menunggu stabil
             </button>
           )}
-          {phase === 'idle' && (
-            <button onClick={sampling} disabled={!connected} className="btn-link">
-              Ulangi Sampling
-            </button>
-          )}
+          {phase === 'idle' && restartLink('Ulangi Sampling dari 0', askRestartSampling)}
         </div>
       </>
     );
@@ -297,9 +400,25 @@ export const ExperimentWorkflowPanel: React.FC = () => {
           </h2>
           <p className="mt-1 text-sm">{instruction}</p>
         </div>
-        {noData && active > 1 && phase === 'idle' && (
-          <p className="text-sm font-semibold text-warn">Belum ada data masuk dari alat.</p>
+
+        {stalled && active > 0 && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border-2 border-warn bg-warn/10 px-3 py-2 text-sm">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <div>
+              <div className="font-extrabold">
+                {ageSec === null ? 'Belum ada data masuk dari alat.' : `Data terakhir masuk ${ageSec} detik lalu.`}
+              </div>
+              <div>
+                Cek alat masih menyala dan laptop di WiFi yang sama.
+                {recording && isTimerRunning && ' Perekaman menunggu dan lanjut sendiri begitu data masuk lagi.'}
+              </div>
+            </div>
+          </div>
         )}
+        {recording && !isTimerRunning && (
+          <p className="text-sm font-semibold text-warn">Dijeda. Data yang masuk sekarang tidak direkam.</p>
+        )}
+
         <div className="flex flex-col items-start gap-3">{body}</div>
         {connectionMode === 'simulator' && (
           <label className="flex items-center gap-2 text-xs text-muted">
@@ -334,17 +453,17 @@ export const ExperimentWorkflowPanel: React.FC = () => {
         )}
       </ul>
 
-      {confirmRedo && (
+      {confirm && (
         <ConfirmDialog
-          title={`Ulangi Sampling sesi ${activeSessionCode}?`}
-          message={`${samplingRows} baris data sampling sesi ini akan dihapus${
-            dbConnected ? ', termasuk di database Neon' : ''
-          }. Tidak bisa dibatalkan.`}
-          confirmLabel={`Hapus ${samplingRows} baris dan ulangi`}
-          onCancel={() => setConfirmRedo(false)}
+          title={confirm.title}
+          message={confirm.message === 'stop' ? stopMessage() : confirm.message}
+          confirmLabel={confirm.label}
+          tone={confirm.tone}
+          onCancel={() => setConfirm(null)}
           onConfirm={() => {
-            setConfirmRedo(false);
-            startSamplingPhase();
+            const run = confirm.action;
+            setConfirm(null);
+            run();
           }}
         />
       )}

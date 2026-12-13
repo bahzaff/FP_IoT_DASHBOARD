@@ -5,6 +5,7 @@ import { useSensorSession } from '../context/SensorSessionContext';
 import { SessionCode, SessionLogEntry, SOIL_GROUP_CODES } from '../types/sensor';
 import { rowSource } from '../utils/dataSource';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { SAMPLING_TARGET } from '../components/Monitor/ExperimentWorkflowPanel';
 
 type Status = 'belum' | 'sebagian' | 'selesai';
 
@@ -50,7 +51,7 @@ export const LogbookPage: React.FC = () => {
     ['Tanggal', open.date || '-'],
     ['Mulai', open.startTime || '-'],
     ['Selesai', open.endTime || '-'],
-    ['Data sampling', `${open.sampleCount}/90`],
+    ['Data sampling', `${open.sampleCount}/${SAMPLING_TARGET}`],
     ['Data baseline', `${open.baselineCount}/15`],
     ['Lama bersihkan', open.purgingDurationSec ? `${open.purgingDurationSec} detik` : '-'],
     [

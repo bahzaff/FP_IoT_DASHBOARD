@@ -134,7 +134,7 @@ export interface SessionLogEntry {
   endTime: string;
   baseline: FiveSensorValues | null;
   purgingDurationSec: number;
-  sampleCount: number; // Target 90
+  sampleCount: number; // Target 45
   baselineCount: number; // Target 15
   notes: string;
   completed: boolean;

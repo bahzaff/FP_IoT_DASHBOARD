@@ -1,5 +1,5 @@
 import React from 'react';
-import { Fan, Send, Trash2 } from 'lucide-react';
+import { Send, Trash2 } from 'lucide-react';
 import { useSensorSession } from '../../context/SensorSessionContext';
 import { BaudRate, WifiTransport } from '../../types/sensor';
 
@@ -28,10 +28,6 @@ export const AdvancedPanel: React.FC = () => {
     setPurgingTargetSec,
     skipPreheating,
     phase,
-    pumpOn,
-    pumpAutoMode,
-    togglePump,
-    setPumpAutoMode,
     activeSessionCode,
     activeLogEntry,
     updateSessionMeta,
@@ -45,7 +41,7 @@ export const AdvancedPanel: React.FC = () => {
     <details className="card">
       <summary className="cursor-pointer text-sm font-extrabold">
         Lanjutan
-        <span className="ml-2 font-normal text-muted">koneksi, pompa, durasi, catatan, data mentah</span>
+        <span className="ml-2 font-normal text-muted">koneksi, durasi, lewati pemanasan, lokasi dan catatan, data mentah</span>
       </summary>
 
       <div className="mt-4 space-y-5">
@@ -114,24 +110,8 @@ export const AdvancedPanel: React.FC = () => {
         </div>
 
         <div className="space-y-2 border-t border-line pt-4">
-          <h3 className="text-sm font-extrabold">Pompa dan durasi</h3>
+          <h3 className="text-sm font-extrabold">Durasi dan pemanasan</h3>
           <div className="flex flex-wrap items-end gap-3">
-            <button onClick={togglePump} className={pumpOn ? 'btn-primary' : 'btn-secondary'}>
-              <Fan className={`h-4 w-4 ${pumpOn ? 'motion-safe:animate-spin' : ''}`} />
-              Pompa {pumpOn ? 'menyala' : 'mati'}
-            </button>
-            <label className={label}>
-              Pompa otomatis
-              <select
-                value={pumpAutoMode}
-                onChange={(e) => setPumpAutoMode(e.target.value as typeof pumpAutoMode)}
-                className="field"
-              >
-                <option value="sampling_purging">Saat Sampling dan Bersihkan</option>
-                <option value="purging_only">Saat Bersihkan saja</option>
-                <option value="manual">Manual</option>
-              </select>
-            </label>
             <label className={label}>
               Lama pemanasan
               <select

@@ -233,27 +233,35 @@ export const acquisitionStorage = {
     }
   },
 
-  async pushReadingToNeon(row: SensorReadingRow): Promise<void> {
+  /** true bila Neon benar-benar menyimpan baris ini. */
+  async pushReadingToNeon(row: SensorReadingRow): Promise<boolean> {
     try {
-      await fetch('/api/db/reading', {
+      const res = await fetch('/api/db/reading', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(row),
       });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { ok?: boolean };
+      return data.ok === true;
     } catch {
-      // Offline fallback remains in IndexedDB
+      return false; // Offline: baris tetap di IndexedDB dan dikirim ulang saat sinkron berikutnya
     }
   },
 
-  async pushLogbookToNeon(entries: SessionLogEntry[]): Promise<void> {
+  /** true bila Neon benar-benar menyimpan logbook ini. */
+  async pushLogbookToNeon(entries: SessionLogEntry[]): Promise<boolean> {
     try {
-      await fetch('/api/db/logbook', {
+      const res = await fetch('/api/db/logbook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entries }),
       });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { ok?: boolean };
+      return data.ok === true;
     } catch {
-      // Offline fallback remains in localStorage
+      return false;
     }
   },
 
