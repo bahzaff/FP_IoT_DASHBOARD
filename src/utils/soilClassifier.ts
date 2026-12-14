@@ -24,7 +24,6 @@ function computeConditionProfiles(rows: ClassifiedSoilRow[]): ConditionProfileRo
     KERING: [],
     SUBUR: [],
     TERCEMAR: [],
-    RUSAK: [],
   };
 
   for (const r of rows) {
@@ -45,7 +44,6 @@ function computeConditionProfiles(rows: ClassifiedSoilRow[]): ConditionProfileRo
       KERING: avgOf('KERING'),
       SUBUR: avgOf('SUBUR'),
       TERCEMAR: avgOf('TERCEMAR'),
-      RUSAK: avgOf('RUSAK'),
     };
   });
 }
@@ -206,7 +204,6 @@ function computeLocationDiagnoses(
       KERING: 0,
       SUBUR: 0,
       TERCEMAR: 0,
-      RUSAK: 0,
     };
     let mq2ValidatedCount = 0;
     for (const r of locRows) {
@@ -230,10 +227,8 @@ function computeLocationDiagnoses(
     const fmtD = (v: number) => (v >= 0 ? `+${v}` : `${v}`);
 
     let reasonSummary = '';
-    if (domCode === 'RUSAK') {
-      reasonSummary = `Gap metana MQ-4 tinggi (${fmtD(sensorDeltas.mq4)} vs baseline) → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
-    } else if (domCode === 'TERCEMAR') {
-      reasonSummary = `Gap alkohol/VOC MQ-3 tinggi (${fmtD(sensorDeltas.mq3)} vs baseline) → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
+    if (domCode === 'TERCEMAR') {
+      reasonSummary = `Gap metana MQ-4 (${fmtD(sensorDeltas.mq4)}) / alkohol MQ-3 (${fmtD(sensorDeltas.mq3)}) tinggi vs baseline → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
     } else if (domCode === 'KERING') {
       reasonSummary = `Semua sensor sangat dekat baseline (Δ MQ-135 ${fmtD(sensorDeltas.mq135)}, MQ-3 ${fmtD(sensorDeltas.mq3)}, MQ-4 ${fmtD(sensorDeltas.mq4)}) — minim aktivitas biologis → ${condMeta.name}.`;
     } else {
@@ -414,20 +409,13 @@ export function runSoilRuleClassification(
     let mq2ValidatorLabel = 'Normal';
 
     if (isMethaneHigh || isAlcoholHigh) {
-      // Compare margin above threshold if both MQ-4 and MQ-3 exceed their thresholds
+      // Gabungan parameter metana (MQ-4) dan alkohol/VOC (MQ-3) -> Tanah Tercemar
+      code = 'TERCEMAR';
       const methaneExcess = v4 - thresholds.methaneMq4Threshold;
       const alcoholExcess = v3 - thresholds.alcoholMq3Threshold;
-
-      if (isMethaneHigh && (!isAlcoholHigh || methaneExcess >= alcoholExcess)) {
-        code = 'RUSAK';
-        const marginBoost = Math.min(10, Math.max(0, methaneExcess / 20));
-        confidence = 80 + marginBoost + (isMq2Elevated ? 8 : -4);
-      } else {
-        code = 'TERCEMAR';
-        const marginBoost = Math.min(10, Math.max(0, alcoholExcess / 20));
-        confidence = 80 + marginBoost + (isMq2Elevated ? 8 : -4);
-      }
-
+      const bestExcess = Math.max(methaneExcess, alcoholExcess);
+      const marginBoost = Math.min(10, Math.max(0, bestExcess / 20));
+      confidence = 80 + marginBoost + (isMq2Elevated ? 8 : -4);
       mq2ValidatorLabel = isMq2Elevated ? 'Tervalidasi MQ-2' : 'MQ-2 Rendah';
     } else if (v135 >= thresholds.normalMq135Target) {
       // Parameter utama MQ-135 naik sehat dari baseline -> Tanah Normal / Subur
@@ -479,10 +467,16 @@ export function runSoilRuleClassification(
 
 function normalizeLabelToConditionCode(rawLabel: string): SoilConditionCode {
   const upper = rawLabel.trim().toUpperCase();
-  if (upper.startsWith('G3') || upper.includes('RUSAK') || upper.includes('BUSUK') || upper.includes('METAN')) {
-    return 'RUSAK';
-  }
-  if (upper.startsWith('G1') || upper.includes('TERCEMAR') || upper.includes('ALKOHOL') || upper.includes('MENGURAI')) {
+  if (
+    upper.startsWith('G3') ||
+    upper.startsWith('G1') ||
+    upper.includes('TERCEMAR') ||
+    upper.includes('RUSAK') ||
+    upper.includes('BUSUK') ||
+    upper.includes('METAN') ||
+    upper.includes('ALKOHOL') ||
+    upper.includes('MENGURAI')
+  ) {
     return 'TERCEMAR';
   }
   if (upper.startsWith('G0') || upper.includes('KERING') || upper.includes('KOSONG')) {
@@ -617,7 +611,6 @@ export function runSoilKnnClassification(
       KERING: 0,
       SUBUR: 0,
       TERCEMAR: 0,
-      RUSAK: 0,
     };
     let totalW = 0;
     for (const n of nearest) {

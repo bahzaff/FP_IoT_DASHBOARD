@@ -168,13 +168,12 @@ export interface SensorStatsItem {
 // Classification types
 export type ClassificationMode = 'rule' | 'knn';
 
-export type SoilConditionCode = 'KERING' | 'SUBUR' | 'TERCEMAR' | 'RUSAK';
+export type SoilConditionCode = 'KERING' | 'SUBUR' | 'TERCEMAR';
 
 export const SOIL_CONDITION_CODES: SoilConditionCode[] = [
   'KERING',
   'SUBUR',
   'TERCEMAR',
-  'RUSAK',
 ];
 
 export interface SoilConditionMeta {
@@ -200,13 +199,7 @@ export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
   TERCEMAR: {
     code: 'TERCEMAR',
     name: 'Tanah Tercemar',
-    description: 'Parameter utama MQ-3 (alkohol/VOC) naik signifikan dari baseline. MQ-2 berperan sebagai validator.',
-    color: 'var(--kelas-tercemar)',
-  },
-  RUSAK: {
-    code: 'RUSAK',
-    name: 'Tanah Rusak',
-    description: 'Parameter utama MQ-4 (gas metana/CH4) naik signifikan dari baseline. MQ-2 berperan sebagai validator.',
+    description: 'Parameter utama MQ-4 (metana/CH4) atau MQ-3 (alkohol/VOC) naik signifikan dari baseline. MQ-2 berperan sebagai validator.',
     color: 'var(--kelas-rusak)',
   },
 };
@@ -291,7 +284,6 @@ export interface ConditionProfileRow {
   KERING: number;
   SUBUR: number;
   TERCEMAR: number;
-  RUSAK: number;
 }
 
 export interface LocationDiagnosis {
