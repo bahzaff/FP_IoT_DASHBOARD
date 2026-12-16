@@ -117,71 +117,77 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-5">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${
+              result.locationDiagnoses.length >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'
+            }`}
+          >
             {result.locationDiagnoses.map((diag) => {
               const liveLocName = soilGroups[diag.locationCode]?.name || diag.locationName;
               return (
-                <div
+                <article
                   key={diag.locationCode}
-                  className="border-t-2 pt-3 flex flex-col justify-between gap-3"
-                  style={{ borderColor: diag.locationColor }}
+                  className="rounded-xl border border-line border-t-4 bg-panel p-4 flex flex-col gap-4"
+                  style={{ borderTopColor: diag.locationColor }}
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-bold text-ink min-w-0">
-                        <span className="font-mono mr-1.5" style={{ color: diag.locationColor }}>
-                          {diag.locationCode}
-                        </span>
-                        {liveLocName}
-                      </span>
-                      <span className="text-[10px] font-mono text-muted shrink-0">
-                        {diag.rowCount} baris
-                      </span>
+                  {/* Lokasi */}
+                  <header className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-mono font-bold" style={{ color: diag.locationColor }}>
+                        {diag.locationCode}
+                      </div>
+                      <div className="text-sm font-semibold text-ink leading-snug">{liveLocName}</div>
                     </div>
+                    <span className="text-xs text-muted shrink-0">{diag.rowCount} baris</span>
+                  </header>
 
-                    <div className="text-sm font-bold text-ink">
-                      <span className="border-b-2" style={{ borderColor: diag.dominantConditionColor }}>
-                        {diag.dominantConditionName}
-                      </span>
-                      <span className="ml-1.5 font-mono font-semibold">
-                        {diag.dominantPct}% baris
-                      </span>
+                  {/* Hasil utama */}
+                  <div className="border-l-4 pl-3" style={{ borderColor: diag.dominantConditionColor }}>
+                    <div className="text-lg font-bold text-ink leading-tight">
+                      {diag.dominantConditionName}
                     </div>
-
-                    <div className="text-xs text-muted">
-                      Selisih terbesar di <strong className="text-ink">{diag.highestSensorLabel}</strong>{' '}
-                      (Δ {diag.sensorDeltas[diag.highestSensorKey] >= 0 ? '+' : ''}
-                      {diag.sensorDeltas[diag.highestSensorKey]}, rata-rata {diag.highestSensorAvg})
+                    <div className="text-xs text-muted mt-0.5">
+                      {diag.dominantPct}% baris di lokasi ini masuk kelas ini
                     </div>
                   </div>
 
                   {/* 5 sensor: rata-rata + selisih dari baseline */}
-                  <div className="grid grid-cols-5 gap-1 pt-2 border-t border-line text-center font-mono">
-                    {SENSOR_KEYS.map((key) => {
-                      const isPeak = key === diag.highestSensorKey;
-                      const delta = Math.round(diag.sensorDeltas[key]);
-                      return (
-                        <div
-                          key={key}
-                          className={`py-1 px-0.5 ${isPeak ? 'text-warn font-bold' : 'text-ink'}`}
-                        >
-                          <div className="text-[9px] opacity-80">
-                            {SENSOR_META[key].label}
-                            {key === 'mq2' ? '*' : ''}
-                          </div>
-                          <div className="text-[11px]">{Math.round(diag.sensorAverages[key])}</div>
-                          <div className="text-[9px] text-muted">
-                            {delta >= 0 ? `+${delta}` : delta}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-muted border-b border-line">
+                        <th className="text-left font-medium pb-1.5">Sensor</th>
+                        <th className="text-right font-medium pb-1.5">Rata-rata</th>
+                        <th className="text-right font-medium pb-1.5">Δ baseline</th>
+                      </tr>
+                    </thead>
+                    <tbody className="font-mono">
+                      {SENSOR_KEYS.map((key) => {
+                        const isPeak = key === diag.highestSensorKey;
+                        const delta = Math.round(diag.sensorDeltas[key]);
+                        return (
+                          <tr
+                            key={key}
+                            className={`border-b border-line last:border-0 ${
+                              isPeak ? 'text-warn font-bold' : 'text-ink'
+                            }`}
+                          >
+                            <td className="py-1 font-sans">
+                              {SENSOR_META[key].label}
+                              {key === 'mq2' && <span className="text-muted font-normal"> (cek)</span>}
+                              {isPeak && <span className="font-normal"> terbesar</span>}
+                            </td>
+                            <td className="py-1 text-right">{Math.round(diag.sensorAverages[key])}</td>
+                            <td className="py-1 text-right">{delta >= 0 ? `+${delta}` : delta}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
 
-                  <p className="text-[11px] text-muted leading-relaxed">
+                  <p className="text-xs text-muted leading-relaxed border-t border-line pt-3 mt-auto">
                     {diag.reasonSummary}
                   </p>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -599,8 +605,8 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span
-                          className="font-sans font-bold text-[11px] text-ink border-b-2"
-                          style={{ borderColor: color }}
+                          className="inline-block font-sans font-bold text-[11px] text-ink rounded-md border-l-[3px] px-2 py-0.5"
+                          style={{ borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` }}
                         >
                           {row.Predicted_Class}
                         </span>
