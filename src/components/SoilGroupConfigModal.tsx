@@ -16,7 +16,7 @@ export const SoilGroupConfigModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="w-full max-w-xl rounded-2xl bg-panel border border-line overflow-hidden">
+      <div className="w-full max-w-xl rounded-xl bg-panel border border-line overflow-hidden">
         <div className="px-6 py-4 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-leaf/15 text-leaf flex items-center justify-center">
@@ -39,18 +39,18 @@ export const SoilGroupConfigModal: React.FC = () => {
           </button>
         </div>
 
-        <div className="p-6 space-y-3.5">
+        <div className="px-6 py-2 divide-y divide-line">
           {SOIL_GROUP_CODES.map((code) => {
             const grp = soilGroups[code];
             return (
               <div
                 key={code}
-                className="rounded-2xl bg-inset border border-line p-3.5 space-y-2"
+                className="py-4 space-y-2"
               >
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold text-panel"
-                    style={{ backgroundColor: grp.color }}
+                    className="w-7 text-xs font-mono font-bold"
+                    style={{ color: grp.color }}
                   >
                     {code}
                   </span>

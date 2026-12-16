@@ -50,7 +50,7 @@ export const SessionStatusBar: React.FC = () => {
         >
           {ALL_SESSION_CODES.map((code, i) => (
             <option key={code} value={code}>
-              {i + 1}/20 · {code}
+              {code} ({i + 1}/20)
             </option>
           ))}
         </select>

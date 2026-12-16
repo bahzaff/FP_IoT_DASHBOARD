@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { BrainCircuit, Play, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
 import {
   ClassificationMode,
   CsvImportSummary,
@@ -84,46 +83,41 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
   };
 
   return (
-    <section className="rounded-2xl bg-panel border border-line p-5 space-y-5">
+    <section className="card space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-ink flex items-center gap-2">
-            <BrainCircuit className="h-4 w-4 text-leaf" />
-            <span>2. Klasifikasikan</span>
-          </h2>
+          <h2 className="text-base font-bold text-ink">2. Klasifikasikan</h2>
           <p className="text-xs text-muted">
             Menentukan kondisi tanah tiap lokasi dari kelima sensor. Dihitung di browser ini.
           </p>
         </div>
 
-        <div className="inline-flex rounded-2xl bg-inset border border-line p-1 text-xs font-bold">
+        <div className="inline-flex rounded-xl bg-inset border border-line p-1 text-xs font-bold">
           <button
             onClick={() => onModeChange('rule')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
+            className={`px-3.5 py-2 rounded-lg transition-colors ${
               mode === 'rule'
                 ? 'bg-leaf text-onleaf'
                 : 'text-ink'
             }`}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Aturan ambang</span>
+            Aturan ambang
           </button>
           <button
             onClick={() => onModeChange('knn')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
+            className={`px-3.5 py-2 rounded-lg transition-colors ${
               mode === 'knn'
                 ? 'bg-leaf text-onleaf'
                 : 'text-ink'
             }`}
           >
-            <BrainCircuit className="h-3.5 w-3.5" />
-            <span>Tetangga terdekat (KNN)</span>
+            Tetangga terdekat (KNN)
           </button>
         </div>
       </div>
 
       {runError && (
-        <div className="rounded-2xl bg-danger/10 border border-danger/30 px-4 py-2.5 text-xs text-danger">
+        <div className="border-l-2 border-danger pl-3 py-1 text-xs text-danger">
           {runError}
         </div>
       )}
@@ -132,10 +126,9 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
         <button
           onClick={onRun}
           disabled={!canRun}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-leaf hover:bg-leaf/90 disabled:opacity-40 text-onleaf text-sm font-bold transition-all"
+          className="btn-primary px-6 py-3"
         >
-          <Play className="h-4 w-4 fill-current" />
-          <span>Klasifikasikan</span>
+          Klasifikasikan
         </button>
       </div>
 
@@ -146,18 +139,16 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
         </summary>
         <div className="mt-4 space-y-5">
       {/* 3 Soil Condition Classes Legend (Independent from G0-G3 Location Names) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 text-xs">
         {SOIL_CONDITION_CODES.map((code) => {
           const cond = SOIL_CONDITIONS[code];
           return (
             <div
               key={code}
-              className="rounded-2xl bg-inset border border-line p-3"
+              className="border-t-2 pt-2"
+              style={{ borderColor: cond.color }}
             >
-              <div className="flex items-center gap-2 font-bold text-ink">
-                <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: cond.color }} />
-                <span>{cond.name}</span>
-              </div>
+              <div className="font-bold text-ink">{cond.name}</div>
               <p className="text-[11px] text-muted mt-1 leading-relaxed">
                 {cond.description}
               </p>
@@ -178,26 +169,25 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="rounded accent-leaf"
               />
               <span>
-                Gunakan <strong>Gap (Sampling − Baseline)</strong>{' '}
+                Pakai <strong>selisih (sampling dikurangi baseline)</strong>{' '}
                 {hasBaselineColumns
-                  ? '(memakai kolom base_mq* / fase baseline)'
-                  : '(otomatis memakai rata-rata fase baseline tiap sesi/lokasi)'}
+                  ? '(dari kolom base_mq* atau fase baseline)'
+                  : '(otomatis dari rata-rata fase baseline tiap sesi atau lokasi)'}
               </span>
             </label>
 
             <button
               onClick={() => toggleDeltaMode(thresholds.useDeltaBaseline)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-leaf"
+              className="text-xs font-semibold text-muted underline underline-offset-4 hover:text-leaf"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Kembalikan ambang bawaan</span>
+              Kembalikan ambang bawaan
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 border-t border-line pt-4">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-bold text-danger block">
-                Tanah Tercemar · {thresholds.useDeltaBaseline ? 'Δ MQ-4 (Metana) ≥' : 'MQ-4 (Metana) ≥'}
+                Tercemar jika {thresholds.useDeltaBaseline ? 'Δ MQ-4 (metana) ≥' : 'MQ-4 (metana) ≥'}
               </label>
               <input
                 type="number"
@@ -211,13 +201,13 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
               <span className="text-[10px] text-muted block">
-                Parameter metana tinggi → Tanah Tercemar
+                Metana tinggi berarti tanah tercemar
               </span>
             </div>
 
-            <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-bold text-soil block">
-                Tanah Tercemar · {thresholds.useDeltaBaseline ? 'Δ MQ-3 (Alkohol) ≥' : 'MQ-3 (Alkohol) ≥'}
+                Tercemar jika {thresholds.useDeltaBaseline ? 'Δ MQ-3 (alkohol) ≥' : 'MQ-3 (alkohol) ≥'}
               </label>
               <input
                 type="number"
@@ -231,13 +221,13 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
               <span className="text-[10px] text-muted block">
-                Parameter alkohol / VOC tinggi → Tanah Tercemar
+                Alkohol atau VOC tinggi berarti tanah tercemar
               </span>
             </div>
 
-            <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-bold text-leaf block">
-                Tanah Normal / Subur · {thresholds.useDeltaBaseline ? 'Δ MQ-135 ≥' : 'MQ-135 ≥'}
+                Subur jika {thresholds.useDeltaBaseline ? 'Δ MQ-135 ≥' : 'MQ-135 ≥'}
               </label>
               <input
                 type="number"
@@ -251,13 +241,13 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
               <span className="text-[10px] text-muted block">
-                Ambang Subur (di bawah ini &amp; tanpa gas → Tanah Kering)
+                Di bawah ini dan tanpa gas lain, tanah dianggap kering
               </span>
             </div>
 
-            <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-1.5">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-bold text-muted block">
-                Validator MQ-2 · {thresholds.useDeltaBaseline ? 'Δ MQ-2 ≥' : 'MQ-2 ≥'}
+                Cek MQ-2 jika {thresholds.useDeltaBaseline ? 'Δ MQ-2 ≥' : 'MQ-2 ≥'}
               </label>
               <input
                 type="number"
@@ -271,17 +261,17 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 className="w-full rounded-xl bg-panel border border-line px-3 py-1.5 text-sm font-mono font-bold"
               />
               <span className="text-[10px] text-muted block">
-                Hanya validator penguat keyakinan, bukan pemicu utama
+                Hanya menambah keyakinan, bukan penentu kelas
               </span>
             </div>
           </div>
         </div>
       ) : (
         /* MODE B: KNN */
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2 rounded-2xl bg-inset border border-line p-4 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-line pt-4">
+          <div className="md:col-span-2 space-y-3">
             <div className="text-xs font-bold text-ink">
-              Dataset Training Referensi KNN (3 Kondisi Tanah)
+              Data latih KNN (3 kondisi tanah)
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -292,7 +282,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                     : 'bg-panel border-line text-ink'
                 }`}
               >
-                Training Bawaan (150 baris: Kering / Subur / Tercemar)
+                Data latih bawaan (150 baris: kering, subur, tercemar)
               </button>
               <button
                 onClick={() => trainInputRef.current?.click()}
@@ -302,9 +292,8 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                     : 'bg-panel border-line text-ink'
                 }`}
               >
-                <Upload className="h-3.5 w-3.5" />
                 <span>
-                  {customTrainSummary ? customTrainSummary.fileName : 'Upload CSV Training'}
+                  {customTrainSummary ? customTrainSummary.fileName : 'Unggah CSV latih'}
                 </span>
               </button>
               <input
@@ -324,7 +313,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
 
             {!useBuiltInTraining && customTrainSummary && (
               <div className="flex items-center gap-2 text-xs">
-                <span className="text-muted">Kolom Label Training:</span>
+                <span className="text-muted">Kolom label:</span>
                 <select
                   value={trainLabelCol}
                   onChange={(e) => onTrainLabelColChange(e.target.value)}
@@ -340,10 +329,10 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
             )}
           </div>
 
-          <div className="rounded-2xl bg-inset border border-line p-4 space-y-3">
+          <div className="space-y-3 md:border-l md:border-line md:pl-6">
             <div>
               <label className="block text-xs font-bold text-ink mb-1.5">
-                Jumlah Tetangga (K)
+                Jumlah tetangga (K)
               </label>
               <div className="flex gap-1.5">
                 {[3, 5, 7, 9].map((kVal) => (
@@ -368,7 +357,7 @@ export const ClassifierConfigCard: React.FC<ClassifierConfigCardProps> = ({
                 onChange={(e) => onKnnNormalizeChange(e.target.checked)}
                 className="rounded accent-leaf"
               />
-              <span>Normalisasi Min-Max 5 fitur MQ</span>
+              <span>Normalisasi min-max 5 sensor MQ</span>
             </label>
           </div>
         </div>

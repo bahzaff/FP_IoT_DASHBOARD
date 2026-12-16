@@ -228,11 +228,11 @@ function computeLocationDiagnoses(
 
     let reasonSummary = '';
     if (domCode === 'TERCEMAR') {
-      reasonSummary = `Gap metana MQ-4 (${fmtD(sensorDeltas.mq4)}) / alkohol MQ-3 (${fmtD(sensorDeltas.mq3)}) tinggi vs baseline → ${condMeta.name}. Validator MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
+      reasonSummary = `Selisih metana MQ-4 (${fmtD(sensorDeltas.mq4)}) / alkohol MQ-3 (${fmtD(sensorDeltas.mq3)}) tinggi dibanding baseline, jadi ${condMeta.name}. Cek MQ-2: ${fmtD(sensorDeltas.mq2)} (${mq2ValidatedPct}% tervalidasi).`;
     } else if (domCode === 'KERING') {
-      reasonSummary = `Semua sensor sangat dekat baseline (Δ MQ-135 ${fmtD(sensorDeltas.mq135)}, MQ-3 ${fmtD(sensorDeltas.mq3)}, MQ-4 ${fmtD(sensorDeltas.mq4)}) — minim aktivitas biologis → ${condMeta.name}.`;
+      reasonSummary = `Semua sensor sangat dekat baseline (Δ MQ-135 ${fmtD(sensorDeltas.mq135)}, MQ-3 ${fmtD(sensorDeltas.mq3)}, MQ-4 ${fmtD(sensorDeltas.mq4)}), aktivitas biologis minim, jadi ${condMeta.name}.`;
     } else {
-      reasonSummary = `MQ-135 aktif sehat (${fmtD(sensorDeltas.mq135)} vs baseline), sementara gap MQ-3 (${fmtD(sensorDeltas.mq3)}) & MQ-4 (${fmtD(sensorDeltas.mq4)}) rendah → ${condMeta.name}.`;
+      reasonSummary = `MQ-135 aktif sehat (${fmtD(sensorDeltas.mq135)} dari baseline), sementara selisih MQ-3 (${fmtD(sensorDeltas.mq3)}) dan MQ-4 (${fmtD(sensorDeltas.mq4)}) rendah, jadi ${condMeta.name}.`;
     }
 
     diagnoses.push({

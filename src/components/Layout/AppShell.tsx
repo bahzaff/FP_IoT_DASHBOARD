@@ -62,7 +62,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="flex items-center justify-between px-2 py-2">
           <div className="flex items-center gap-2.5 text-lg font-extrabold">
             <Sprout className="h-6 w-6" />
-            SOIL·MQ5
+            SOIL MQ5
           </div>
           <button onClick={() => setMenuOpen(false)} className="p-1 lg:hidden" aria-label="Tutup menu">
             <X className="h-5 w-5" />

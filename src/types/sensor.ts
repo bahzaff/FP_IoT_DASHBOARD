@@ -6,11 +6,11 @@ export const SENSOR_META: Record<
   SensorKey,
   { key: SensorKey; label: string; gasHint: string; color: string }
 > = {
-  mq2: { key: 'mq2', label: 'MQ-2', gasHint: 'LPG · Asap · Gas Mudah Terbakar', color: 'var(--mq2)' },
-  mq3: { key: 'mq3', label: 'MQ-3', gasHint: 'Alkohol · VOC Penguraian Organik', color: 'var(--mq3)' },
-  mq4: { key: 'mq4', label: 'MQ-4', gasHint: 'Metana (CH4) · Anaerobik', color: 'var(--mq4)' },
-  mq8: { key: 'mq8', label: 'MQ-8', gasHint: 'Hidrogen (H2) · Pembusukan', color: 'var(--mq8)' },
-  mq135: { key: 'mq135', label: 'MQ-135', gasHint: 'CO2 · NH3 · Aktivitas Biologis', color: 'var(--mq135)' },
+  mq2: { key: 'mq2', label: 'MQ-2', gasHint: 'LPG, asap, gas mudah terbakar', color: 'var(--mq2)' },
+  mq3: { key: 'mq3', label: 'MQ-3', gasHint: 'Alkohol, VOC dari penguraian organik', color: 'var(--mq3)' },
+  mq4: { key: 'mq4', label: 'MQ-4', gasHint: 'Metana (CH4), kondisi anaerob', color: 'var(--mq4)' },
+  mq8: { key: 'mq8', label: 'MQ-8', gasHint: 'Hidrogen (H2), pembusukan', color: 'var(--mq8)' },
+  mq135: { key: 'mq135', label: 'MQ-135', gasHint: 'CO2, NH3, aktivitas biologis', color: 'var(--mq135)' },
 };
 
 export type SoilGroupCode = 'G0' | 'G1' | 'G2' | 'G3';
@@ -187,7 +187,7 @@ export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
   KERING: {
     code: 'KERING',
     name: 'Tanah Kering',
-    description: 'Semua sensor utama sangat dekat baseline (Δ MQ-135 < 15, tanpa gas alkohol/metana — minim aktivitas biologis).',
+    description: 'Semua sensor utama sangat dekat baseline (Δ MQ-135 < 15, tanpa gas alkohol atau metana, aktivitas biologis minim).',
     color: 'var(--kelas-kering)',
   },
   SUBUR: {

@@ -344,15 +344,16 @@ export const ExperimentWorkflowPanel: React.FC = () => {
             <div className="mb-1.5 text-sm font-bold">
               {baselineStability.stableCount}/5 sensor stabil (±10%)
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
               {baselineStability.items.map((item) => (
                 <span
                   key={item.key}
-                  className={`rounded-lg border px-2 py-1 font-mono text-xs font-semibold ${
-                    item.withinTolerance ? 'border-leaf bg-leaf/10' : 'border-warn bg-warn/10'
+                  className={`font-mono text-xs font-semibold ${
+                    item.withinTolerance ? 'text-leaf' : 'text-warn'
                   }`}
                 >
-                  {item.withinTolerance ? '✓' : '…'} {SENSOR_META[item.key].label} {item.deviationPct}%
+                  {SENSOR_META[item.key].label} {item.deviationPct}%{' '}
+                  {item.withinTolerance ? 'stabil' : 'belum'}
                 </span>
               ))}
             </div>
@@ -435,10 +436,10 @@ export const ExperimentWorkflowPanel: React.FC = () => {
         )}
       </div>
 
-      <ul className="grid gap-1.5 sm:grid-cols-2">
+      <ul className="grid gap-x-6 sm:grid-cols-2">
         {STEPS.map((step, i) =>
           i === active ? null : (
-            <li key={step.name} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs">
+            <li key={step.name} className="flex items-center gap-2 border-b border-line py-2 text-xs">
               {done[i] ? (
                 <Check className="h-4 w-4 shrink-0 text-leaf" />
               ) : (

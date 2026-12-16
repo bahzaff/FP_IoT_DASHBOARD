@@ -19,7 +19,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Filter, Flame, MapPin, Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { gridStroke, tick, tooltipStyle } from '../../utils/chartTheme';
 import {
   SENSOR_KEYS,
@@ -109,69 +109,53 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
     <div className="space-y-5">
       {/* 0. Ringkasan Hasil & Sensor Tertinggi per Tempat (G0..G3) */}
       {result.locationDiagnoses.length > 0 && (
-        <section className="rounded-2xl bg-panel border border-line p-5 space-y-4">
+        <section className="card space-y-4">
           <div>
-            <h3 className="text-base font-bold text-ink flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-leaf" />
-              <span>Hasil per lokasi</span>
-            </h3>
+            <h3 className="text-base font-bold text-ink">Hasil per lokasi</h3>
             <p className="text-xs text-muted">
               Persentase = bagian baris yang masuk kelas itu, bukan tingkat akurasi.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-5">
             {result.locationDiagnoses.map((diag) => {
               const liveLocName = soilGroups[diag.locationCode]?.name || diag.locationName;
               return (
                 <div
                   key={diag.locationCode}
-                  className="rounded-2xl bg-inset border border-line p-4 flex flex-col justify-between gap-3"
+                  className="border-t-2 pt-3 flex flex-col justify-between gap-3"
+                  style={{ borderColor: diag.locationColor }}
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink min-w-0">
-                        <span
-                          className="px-2 py-0.5 rounded-md font-mono text-[10px] text-panel"
-                          style={{ backgroundColor: diag.locationColor }}
-                        >
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-bold text-ink min-w-0">
+                        <span className="font-mono mr-1.5" style={{ color: diag.locationColor }}>
                           {diag.locationCode}
                         </span>
-                        <span>{liveLocName}</span>
+                        {liveLocName}
                       </span>
                       <span className="text-[10px] font-mono text-muted shrink-0">
                         {diag.rowCount} baris
                       </span>
                     </div>
 
-                    {/* Predicted Condition Pill */}
-                    <div
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
-                      style={{
-                        backgroundColor: `color-mix(in srgb, ${diag.dominantConditionColor} 22%, transparent)`,
-                      }}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: diag.dominantConditionColor }}
-                      />
-                      <span>
-                        {diag.dominantConditionName}: {diag.dominantPct}% baris
+                    <div className="text-sm font-bold text-ink">
+                      <span className="border-b-2" style={{ borderColor: diag.dominantConditionColor }}>
+                        {diag.dominantConditionName}
+                      </span>
+                      <span className="ml-1.5 font-mono font-semibold">
+                        {diag.dominantPct}% baris
                       </span>
                     </div>
 
-                    {/* Highest Sensor Highlight */}
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-warn">
-                      <Flame className="h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        Gap tertinggi: <strong>{diag.highestSensorLabel}</strong> (Δ{' '}
-                        {diag.sensorDeltas[diag.highestSensorKey] >= 0 ? '+' : ''}
-                        {diag.sensorDeltas[diag.highestSensorKey]} · avg {diag.highestSensorAvg})
-                      </span>
+                    <div className="text-xs text-muted">
+                      Selisih terbesar di <strong className="text-ink">{diag.highestSensorLabel}</strong>{' '}
+                      (Δ {diag.sensorDeltas[diag.highestSensorKey] >= 0 ? '+' : ''}
+                      {diag.sensorDeltas[diag.highestSensorKey]}, rata-rata {diag.highestSensorAvg})
                     </div>
                   </div>
 
-                  {/* All 5 Sensors Mini Strip (Avg + Delta vs Baseline) */}
+                  {/* 5 sensor: rata-rata + selisih dari baseline */}
                   <div className="grid grid-cols-5 gap-1 pt-2 border-t border-line text-center font-mono">
                     {SENSOR_KEYS.map((key) => {
                       const isPeak = key === diag.highestSensorKey;
@@ -179,11 +163,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                       return (
                         <div
                           key={key}
-                          className={`rounded-lg py-1 px-0.5 ${
-                            isPeak
-                              ? 'bg-warn/15 text-ink font-bold'
-                              : 'text-ink'
-                          }`}
+                          className={`py-1 px-0.5 ${isPeak ? 'text-warn font-bold' : 'text-ink'}`}
                         >
                           <div className="text-[9px] opacity-80">
                             {SENSOR_META[key].label}
@@ -209,41 +189,29 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
       )}
 
       {/* 1. Summary KPI Cards (Total + 3 Kondisi Tanah) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col justify-between">
-          <div className="text-xs font-semibold text-muted">
-            Total Baris Diproses
+      <section className="card grid grid-cols-2 lg:grid-cols-4 gap-y-4 lg:divide-x divide-line">
+        <div className="lg:pr-5">
+          <div className="text-xs font-semibold text-muted">Total baris diproses</div>
+          <div className="mt-2 font-mono font-semibold text-3xl text-ink leading-none">
+            {result.totalProcessed}
           </div>
-          <div className="mt-3 flex items-end justify-between">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-leaf/15 text-ink">
-              {result.mode === 'knn' ? 'KNN' : 'Rule-Based'}
-            </span>
-            <div className="font-mono font-semibold text-3xl text-ink leading-none">
-              {result.totalProcessed}
-            </div>
+          <div className="mt-1.5 text-[11px] text-muted">
+            {result.mode === 'knn' ? 'Metode KNN' : 'Metode aturan ambang'}
           </div>
         </div>
 
         {result.summary.map((item) => (
-          <div
-            key={item.code}
-            className="rounded-2xl bg-panel border border-line p-5 flex flex-col justify-between"
-          >
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
-              <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+          <div key={item.code} className="lg:px-5">
+            <span
+              className="text-xs font-bold text-ink border-b-2 pb-0.5"
+              style={{ borderColor: item.color }}
+            >
               {item.className}
             </span>
-            <div className="mt-3 flex items-end justify-between gap-2">
-              <span
-                className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold"
-                style={{ backgroundColor: `color-mix(in srgb, ${item.color} 22%, transparent)` }}
-              >
-                {item.percentage}% baris
-              </span>
-              <div className="font-mono font-semibold text-3xl text-ink leading-none">
-                {item.count}
-              </div>
+            <div className="mt-2 font-mono font-semibold text-3xl text-ink leading-none">
+              {item.count}
             </div>
+            <div className="mt-1.5 text-[11px] font-mono text-muted">{item.percentage}% baris</div>
           </div>
         ))}
       </section>
@@ -256,15 +224,15 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         <div className="mt-4 space-y-5">
       {children}
       {/* 2. Distribution Chart + Sensor Profile Chart (per Kondisi Tanah) */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-line pt-5">
+        <div className="flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-ink">
-                Distribusi Hasil Kondisi Tanah
+                Distribusi kondisi tanah
               </h3>
               <p className="text-xs text-muted">
-                Proporsi hasil prediksi seluruh sampel
+                Proporsi hasil tebakan di semua baris
               </p>
             </div>
             <div className="inline-flex rounded-xl bg-inset border border-line p-0.5 text-[11px] font-semibold">
@@ -276,7 +244,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                     : 'text-muted'
                 }`}
               >
-                Bar
+                Batang
               </button>
               <button
                 onClick={() => setDistChartType('donut')}
@@ -286,7 +254,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                     : 'text-muted'
                 }`}
               >
-                Donut
+                Donat
               </button>
             </div>
           </div>
@@ -338,11 +306,11 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </div>
 
         {/* Sensor Profile Chart per Kondisi Tanah */}
-        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col">
+        <div className="flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-ink">
-                Profil Rata-Rata 5 Sensor per Kondisi Tanah
+                Rata-rata 5 sensor per kondisi tanah
               </h3>
               <p className="text-xs text-muted">
                 Pola gas (MQ-2, 3, 4, 8, 135) pada tiap hasil klasifikasi
@@ -367,7 +335,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                     : 'text-muted'
                 }`}
               >
-                Grouped Bar
+                Batang
               </button>
             </div>
           </div>
@@ -431,15 +399,15 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </div>
       </section>
 
-      {/* 3. Time-Series Annotated Chart */}
-      <section className="rounded-2xl bg-panel border border-line p-5">
+      {/* 3. Grafik waktu, titik diwarnai per kondisi tanah */}
+      <section className="border-t border-line pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h3 className="text-sm font-bold text-ink">
-              Time-Series Annotated Chart (Warna sesuai Kondisi Tanah)
+              Grafik waktu berwarna per kondisi tanah
             </h3>
             <p className="text-xs text-muted">
-              Visualisasi pembacaan sensor sepanjang urutan waktu akuisisi
+              Bacaan sensor sepanjang urutan pengambilan data
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -501,21 +469,21 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
       </details>
 
       {/* 4. Classified Data Table + Export */}
-      <section className="rounded-2xl bg-panel border border-line p-5 space-y-4">
+      <section className="card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-ink">
-              Tabel Hasil Klasifikasi Kondisi Tanah
+              Tabel hasil klasifikasi
             </h3>
             <p className="text-xs text-muted">
-              {filteredRows.length} baris ditampilkan · Filter berdasarkan kondisi tanah atau kode
-              sesi (G0_U1–G3_U5)
+              {filteredRows.length} baris ditampilkan. Saring per kondisi tanah atau kode sesi
+              (G0_U1 sampai G3_U5).
             </p>
           </div>
 
           <button
             onClick={handleExport}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-leaf hover:bg-leaf/90 text-onleaf text-xs font-bold"
+            className="btn-primary text-xs"
           >
             <Download className="h-4 w-4" />
             <span>Unduh hasil (CSV)</span>
@@ -525,17 +493,12 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Filter className="h-3.5 w-3.5 text-muted mr-1" />
             <button
               onClick={() => {
                 setClassFilter('ALL');
                 setPage(1);
               }}
-              className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                classFilter === 'ALL'
-                  ? 'bg-ink text-panel border-transparent'
-                  : 'bg-inset border-line text-ink'
-              }`}
+              className={classFilter === 'ALL' ? 'tab-on' : 'tab'}
             >
               Semua ({result.totalProcessed})
             </button>
@@ -546,16 +509,9 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                   setClassFilter(s.code);
                   setPage(1);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                  classFilter === s.code
-                    ? 'bg-ink text-panel border-transparent'
-                    : 'bg-inset border-line text-ink'
-                }`}
+                className={classFilter === s.code ? 'tab-on' : 'tab'}
               >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
-                <span>
-                  {s.className} ({s.count})
-                </span>
+                {s.className} ({s.count})
               </button>
             ))}
 
@@ -565,7 +521,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                 setSessionFilter(e.target.value);
                 setPage(1);
               }}
-              className="ml-1 rounded-full bg-inset border border-line px-3 py-1 text-xs font-mono font-semibold text-ink"
+              className="ml-1 rounded-lg bg-inset border border-line px-3 py-1 text-xs font-mono font-semibold text-ink"
             >
               <option value="ALL">Semua Sesi</option>
               {result.availableSessions.map((sc) => (
@@ -592,7 +548,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
         </div>
 
         {/* Table */}
-        <div className="rounded-2xl border border-line overflow-hidden">
+        <div className="border-y border-line">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-inset text-muted font-mono">
@@ -605,9 +561,9 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                   <th className="px-3 py-2.5">mq4 (Δ)</th>
                   <th className="px-3 py-2.5">mq8 (Δ)</th>
                   <th className="px-3 py-2.5">mq135 (Δ)</th>
-                  <th className="px-3 py-2.5">Predicted_Class</th>
-                  <th className="px-3 py-2.5">MQ2_Validator</th>
-                  <th className="px-3 py-2.5">Confidence</th>
+                  <th className="px-3 py-2.5 font-sans">Kelas tebakan</th>
+                  <th className="px-3 py-2.5 font-sans">Cek MQ-2</th>
+                  <th className="px-3 py-2.5 font-sans">Keyakinan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line font-mono">
@@ -643,10 +599,9 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-sans font-bold text-[11px]"
-                          style={{ backgroundColor: `color-mix(in srgb, ${color} 22%, transparent)` }}
+                          className="font-sans font-bold text-[11px] text-ink border-b-2"
+                          style={{ borderColor: color }}
                         >
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
                           {row.Predicted_Class}
                         </span>
                       </td>
