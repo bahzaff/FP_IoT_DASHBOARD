@@ -1,7 +1,12 @@
 import {
   ALL_SESSION_CODES,
+  BASELINE_TARGET_ROWS,
   FiveSensorValues,
   getGroupFromSession,
+  getUlanganFromSession,
+  INTERVAL_KIRIM_MS,
+  SAMPLING_TARGET_ROWS,
+  TOTAL_SESI,
   SoilGroupCode,
 } from '../types/sensor';
 import { formatLocalIsoTimestamp } from './csvHelper';
@@ -39,17 +44,26 @@ export const SOIL_GROUP_PROFILES: Record<
   },
 };
 
-// Deterministic pseudo-random helper so 1,080-row sample dataset is reproducible & clean
+// Deterministic pseudo-random helper so the sample dataset is reproducible & clean
 function seededNoise(seed: number): number {
   const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
   const frac = x - Math.floor(x);
   return (frac - 0.5) * 2; // [-1, 1]
 }
 
+/** Baris sampling data contoh: semua sesi × SAMPLING_TARGET_ROWS (80 × 60 = 4.800) */
+export const JUMLAH_BARIS_SAMPLING_CONTOH = TOTAL_SESI * SAMPLING_TARGET_ROWS;
+
+/** Semua baris data contoh: tiap sesi = baseline + sampling (80 × (30 + 60) = 7.200) */
+export const JUMLAH_BARIS_CONTOH = TOTAL_SESI * (BASELINE_TARGET_ROWS + SAMPLING_TARGET_ROWS);
+
 /**
- * Generates exact 1,800 sampling rows (20 sessions G0_U1..G3_U5 × 90 rows @ 2s interval)
+ * Data contoh dengan struktur sama seperti rekaman nyata: tiap sesi (G0_U1..G3_U20) punya
+ * BASELINE_TARGET_ROWS baris fase "baseline", lalu SAMPLING_TARGET_ROWS baris fase "sampling",
+ * satu baris per INTERVAL_KIRIM_MS. Baris baseline belum punya kolom base_* (baseline belum
+ * terkunci); baris sampling membawa base_* seperti data dari context.
  */
-export function generateSample1080Dataset(): Record<string, string | number>[] {
+export function generateSampleDataset(): Record<string, string | number>[] {
   const rows: Record<string, string | number>[] = [];
   const startDay = new Date();
   startDay.setHours(8, 0, 0, 0);
@@ -57,14 +71,34 @@ export function generateSample1080Dataset(): Record<string, string | number>[] {
   ALL_SESSION_CODES.forEach((sessionCode, sIdx) => {
     const groupCode = getGroupFromSession(sessionCode);
     const profile = SOIL_GROUP_PROFILES[groupCode];
-    const repetitionOffset = ((sIdx % 5) - 2) * 6; // natural variance across U1..U5
+    const repetitionOffset = (((getUlanganFromSession(sessionCode) - 1) % 5) - 2) * 6; // variasi alami antar ulangan
 
-    // Each session separated by 10 minutes in simulated lab schedule
+    // Tiap sesi dijadwalkan terpisah 10 menit
     const sessionStartMs = startDay.getTime() + sIdx * 10 * 60 * 1000;
 
-    for (let i = 0; i < 90; i++) {
-      const ts = formatLocalIsoTimestamp(new Date(sessionStartMs + i * 2000));
-      // Realistic gas chamber response curve: settles quickly over first 10 readings then stabilizes
+    // Fase baseline: udara bersih, nilai stabil di sekitar baseline lokasi
+    for (let i = 0; i < BASELINE_TARGET_ROWS; i++) {
+      const seedBase = sIdx * 1000 + 500 + i * 7;
+      const val = (base: number, spread: number, k: number) =>
+        Math.max(40, Math.min(1023, Math.round(base + seededNoise(seedBase + k) * spread * 0.3)));
+      rows.push({
+        timestamp: formatLocalIsoTimestamp(new Date(sessionStartMs + i * INTERVAL_KIRIM_MS)),
+        session_code: sessionCode,
+        group_code: groupCode,
+        phase: 'baseline',
+        mq2: val(profile.baseline.mq2, profile.spread.mq2, 1),
+        mq3: val(profile.baseline.mq3, profile.spread.mq3, 2),
+        mq4: val(profile.baseline.mq4, profile.spread.mq4, 3),
+        mq8: val(profile.baseline.mq8, profile.spread.mq8, 4),
+        mq135: val(profile.baseline.mq135, profile.spread.mq135, 5),
+      });
+    }
+
+    // Fase sampling dimulai tepat setelah baseline selesai
+    const samplingStartMs = sessionStartMs + BASELINE_TARGET_ROWS * INTERVAL_KIRIM_MS;
+    for (let i = 0; i < SAMPLING_TARGET_ROWS; i++) {
+      const ts = formatLocalIsoTimestamp(new Date(samplingStartMs + i * INTERVAL_KIRIM_MS));
+      // Respons chamber: naik cepat di ~10 baris pertama lalu stabil
       const ramp = 0.72 + 0.28 * (1 - Math.exp(-i / 10));
       const seedBase = sIdx * 1000 + i * 7;
 
@@ -98,6 +132,9 @@ export function generateSample1080Dataset(): Record<string, string | number>[] {
 
   return rows;
 }
+
+/** Nama lama, dipertahankan agar pemanggil lama (CsvUploaderCard) tetap jalan. */
+export const generateSample1080Dataset = generateSampleDataset;
 
 /**
  * Generates a balanced 150-row labeled training dataset (50 per class: KERING, SUBUR, TERCEMAR)
