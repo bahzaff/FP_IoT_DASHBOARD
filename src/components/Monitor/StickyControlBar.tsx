@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Fan, Pause, Play } from 'lucide-react';
 import { useSensorSession } from '../../context/SensorSessionContext';
+import { SAMPLING_MIN_SECONDS } from '../../types/sensor';
 import { BASELINE_TARGET, SAMPLING_TARGET, STALL_SEC } from './ExperimentWorkflowPanel';
 
 const PHASE_NAME = {
@@ -19,6 +20,7 @@ export const StickyControlBar: React.FC = () => {
     isTimerRunning,
     formattedRemaining,
     formattedRecordElapsed,
+    samplingElapsedSec,
     lastDataAt,
     unsyncedCount,
     dbConnected,
@@ -101,7 +103,10 @@ export const StickyControlBar: React.FC = () => {
             {title}
           </div>
           <div className="truncate font-mono text-xs">
-            {recording && !paused ? `${count}/${target} baris` : `${showSampling ? 'Sampling' : 'Baseline'} ${count}/${target}`}
+            {recording && !paused
+              ? showSampling
+                ? `${count}/${target} baris, ${Math.min(samplingElapsedSec, SAMPLING_MIN_SECONDS)}/${SAMPLING_MIN_SECONDS} dtk`
+                : `${count}/${target} baris` : `${showSampling ? 'Sampling' : 'Baseline'} ${count}/${target}`}
           </div>
           <div className={`truncate text-[11px] ${pendingDb ? 'font-bold text-stale' : 'opacity-75'}`}>
             {saveText}

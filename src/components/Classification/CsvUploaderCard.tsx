@@ -3,7 +3,8 @@ import Papa from 'papaparse';
 import { UploadCloud } from 'lucide-react';
 import { CsvImportSummary } from '../../types/sensor';
 import { parseAcquisitionCsvFile, parseAcquisitionCsvText } from '../../utils/csvHelper';
-import { generateSample1080Dataset } from '../../utils/sampleDataset';
+import { generateSampleDataset, JUMLAH_BARIS_CONTOH } from '../../utils/sampleDataset';
+import { TOTAL_SESI } from '../../types/sensor';
 
 interface CsvUploaderCardProps {
   dataset: CsvImportSummary | null;
@@ -47,15 +48,15 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
     if (file) void handleFile(file);
   };
 
-  const handleLoadSample1080 = () => {
+  const handleLoadSample = () => {
     setError(null);
     try {
-      const rows = generateSample1080Dataset();
+      const rows = generateSampleDataset();
       const csvText = Papa.unparse(rows);
-      const summary = parseAcquisitionCsvText(csvText, 'sample_tanah_G0_G3_1800baris.csv');
+      const summary = parseAcquisitionCsvText(csvText, `contoh_tanah_G0_G3_${JUMLAH_BARIS_CONTOH}baris.csv`);
       onDatasetLoaded(summary);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat dataset sampel 1.800 baris.');
+      setError(err instanceof Error ? err.message : 'Gagal membuat data contoh.');
     }
   };
 
@@ -88,10 +89,10 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
           )}
 
           <button
-            onClick={handleLoadSample1080}
+            onClick={handleLoadSample}
             className="btn-secondary text-xs"
           >
-            Pakai data contoh (1.800 baris)
+            Pakai data contoh
           </button>
         </div>
       </div>
@@ -140,7 +141,7 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
           di sini, atau klik untuk unggah
         </div>
         <p className="text-xs text-muted mt-1">
-          Atau klik tombol <strong>Klasifikasikan data ini</strong> di halaman Catatan 20 sesi.
+          Atau klik tombol <strong>Klasifikasikan data ini</strong> di halaman Catatan {TOTAL_SESI} sesi.
         </p>
       </div>
 

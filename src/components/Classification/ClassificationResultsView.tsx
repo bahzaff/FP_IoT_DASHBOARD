@@ -22,6 +22,7 @@ import {
 import { Download, Search } from 'lucide-react';
 import { gridStroke, tick, tooltipStyle } from '../../utils/chartTheme';
 import {
+  ALL_SESSION_CODES,
   SENSOR_KEYS,
   SENSOR_META,
   SensorKey,
@@ -483,7 +484,7 @@ export const ClassificationResultsView: React.FC<ClassificationResultsViewProps>
             </h3>
             <p className="text-xs text-muted">
               {filteredRows.length} baris ditampilkan. Saring per kondisi tanah atau kode sesi
-              (G0_U1 sampai G3_U5).
+              ({ALL_SESSION_CODES[0]} sampai {ALL_SESSION_CODES[ALL_SESSION_CODES.length - 1]}).
             </p>
           </div>
 

@@ -8,7 +8,7 @@ import {
   SoilGroupCode,
   SoilGroupConfig,
 } from '../types/sensor';
-import { rowSource } from './dataSource';
+import { unduhSemua } from './exportCsv';
 
 /**
  * Formats local timestamp as "YYYY-MM-DDTHH:mm:ss" (jam lokal, bukan UTC)
@@ -159,30 +159,12 @@ export function downloadGenericCsv(filename: string, rows: Record<string, unknow
   URL.revokeObjectURL(url);
 }
 
+/** Unduh semua data sensor. Format file ada di exportCsv.ts (satu tempat untuk semua unduhan). */
 export function exportDatasetCsv(
   rows: SensorReadingRow[],
-  groups: Record<SoilGroupCode, SoilGroupConfig>
+  _groups: Record<SoilGroupCode, SoilGroupConfig>
 ): void {
-  const formatted = rows.map((r) => ({
-    timestamp: r.timestamp,
-    session_code: r.session_code,
-    group_code: r.group_code,
-    soil_type: groups[r.group_code]?.name ?? r.group_code,
-    phase: r.phase,
-    mq2: r.mq2,
-    mq3: r.mq3,
-    mq4: r.mq4,
-    mq8: r.mq8,
-    mq135: r.mq135,
-    base_mq2: r.base_mq2 ?? '',
-    base_mq3: r.base_mq3 ?? '',
-    base_mq4: r.base_mq4 ?? '',
-    base_mq8: r.base_mq8 ?? '',
-    base_mq135: r.base_mq135 ?? '',
-    source: rowSource(r.id),
-  }));
-  const stamp = formatLocalIsoTimestamp().replace(/[:]/g, '-');
-  downloadGenericCsv(`dataset_tanah_mq_${stamp}.csv`, formatted);
+  unduhSemua(rows, 'semua');
 }
 
 export function exportLogbookCsv(
@@ -207,15 +189,55 @@ export function exportLogbookCsv(
     Catatan_Anomali: e.notes || '-',
   }));
   const stamp = formatLocalDate();
-  downloadGenericCsv(`lembar_catatan_pengukuran_tanah_${stamp}.csv`, formatted);
+  // Pemisah titik koma + BOM supaya rapi di Excel Indonesia (sama dengan file data)
+  const csv = '\uFEFF' + Papa.unparse(formatted, { delimiter: ';', newline: '\r\n' });
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Lembar-Catatan_${stamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+const HEADER_ID: Record<string, string> = {
+  lokasi: 'group_code',
+  ulangan: 'ulangan',
+  fase: 'phase',
+  'detik ke-': 'detik',
+  waktu: 'timestamp',
+  'sumber (source)': 'source',
+};
+
+function kanonikHeader(h: string): string {
+  const k = h.trim().toLowerCase();
+  const sensor = /^mq-?(\d+)\b.*adc/.exec(k);
+  return sensor ? `mq${sensor[1]}` : HEADER_ID[k] ?? h;
+}
+
+/** Fase 'Baseline' jadi 'baseline'; kode sesi dibentuk dari kolom Lokasi + Ulangan. */
+function gabungLokasiUlangan(parsed: Papa.ParseResult<Record<string, unknown>>): void {
+  const fields = parsed.meta.fields ?? [];
+  if (!fields.includes('ulangan') || !fields.includes('group_code') || fields.includes('session_code')) return;
+  for (const r of parsed.data) {
+    r.session_code = `${r.group_code}_U${r.ulangan}`;
+    if (typeof r.phase === 'string') r.phase = r.phase.toLowerCase();
+  }
+  parsed.meta.fields = [...fields, 'session_code'];
 }
 
 export function parseAcquisitionCsvText(csvText: string, fileName: string): CsvImportSummary {
-  const parsed = Papa.parse<Record<string, unknown>>(csvText.trim(), {
+  // File unduhan dari menu Catatan memakai header Indonesia, titik koma, dan desimal koma.
+  // Header diubah ke nama kolom standar, angka desimal koma dibaca sebagai angka.
+  const parsed = Papa.parse<Record<string, unknown>>(csvText.replace(/^﻿/, '').trim(), {
     header: true,
     skipEmptyLines: 'greedy',
+    transformHeader: kanonikHeader,
+    transform: (v) => (/^-?\d+,\d+$/.test(v) ? v.replace(',', '.') : v),
     dynamicTyping: true,
   });
+  gabungLokasiUlangan(parsed);
 
   if (parsed.errors.length > 0 && parsed.data.length === 0) {
     throw new Error(`Gagal parsing CSV: ${parsed.errors[0].message}`);

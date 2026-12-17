@@ -1,7 +1,7 @@
 import React from 'react';
 import { Send, Trash2 } from 'lucide-react';
 import { useSensorSession } from '../../context/SensorSessionContext';
-import { BaudRate, WifiTransport } from '../../types/sensor';
+import { BaudRate, INTERVAL_KIRIM_MS, WifiTransport } from '../../types/sensor';
 
 const TRANSPORTS: { id: WifiTransport; label: string }[] = [
   { id: 'local_endpoint', label: 'Alat mengirim ke laptop (HTTP POST)' },
@@ -63,7 +63,7 @@ export const AdvancedPanel: React.FC = () => {
               <p className="text-muted">
                 Arahkan ESP32 mengirim ke{' '}
                 <code className="break-all font-mono text-ink">{window.location.origin}/api/sensor</code> (pakai IP
-                laptop) setiap 2 detik.
+                laptop) setiap {INTERVAL_KIRIM_MS / 1000} detik.
               </p>
               <button onClick={() => void sendTestWifiPacket()} className="btn-secondary">
                 <Send className="h-4 w-4" />

@@ -6,6 +6,7 @@ import {
   getEsp32WifiChargerSketch,
   getEsp32WifiPowerbankSketch,
 } from '../utils/arduinoSketches';
+import { INTERVAL_KIRIM_MS } from '../types/sensor';
 
 interface ArduinoGuideModalProps {
   isOpen: boolean;
@@ -58,7 +59,7 @@ export const ArduinoGuideModal: React.FC<ArduinoGuideModalProps> = ({ isOpen, on
                 Integrasi ESP32-C3 + 5 Sensor MQ (Arduino IDE)
               </h2>
               <p className="text-xs text-muted">
-                PCB E-NOSE 6 MQ V1.0, kirim JSON tiap 2 detik dari MQ-2, MQ-3, MQ-4, MQ-8, MQ-135
+                PCB E-NOSE 6 MQ V1.0, kirim JSON tiap {INTERVAL_KIRIM_MS / 1000} detik dari MQ-2, MQ-3, MQ-4, MQ-8, MQ-135
               </p>
             </div>
           </div>
@@ -92,7 +93,7 @@ export const ArduinoGuideModal: React.FC<ArduinoGuideModalProps> = ({ isOpen, on
                 ) : (
                   <>
                     POST JSON ke <code className="font-mono">http://&lt;IP_PC&gt;:5173/api/sensor</code>{' '}
-                    tiap 2 detik lalu klik <strong>Connect WiFi / Endpoint</strong> di dashboard.
+                    tiap {INTERVAL_KIRIM_MS / 1000} detik lalu klik <strong>Connect WiFi / Endpoint</strong> di dashboard.
                   </>
                 )}
               </p>
@@ -147,7 +148,7 @@ export const ArduinoGuideModal: React.FC<ArduinoGuideModalProps> = ({ isOpen, on
 
           <div className="rounded-xl bg-inset border border-line overflow-hidden">
             <div className="px-4 py-2 border-b border-line flex items-center justify-between text-[11px] text-muted font-mono">
-              <span>{fileLabel}, interval 2000 ms</span>
+              <span>{fileLabel}, interval {INTERVAL_KIRIM_MS} ms</span>
               <span>JSON dengan waktu lokal</span>
             </div>
             <pre className="p-4 text-xs font-mono text-ink overflow-x-auto leading-relaxed">
