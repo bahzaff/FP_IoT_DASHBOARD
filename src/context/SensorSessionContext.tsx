@@ -102,6 +102,7 @@ interface SensorSessionContextValue {
   /** Stopwatch Baseline / Sampling yang sedang berjalan */
   formattedRecordElapsed: string;
   recordElapsedSec: number; // detik berjalan fase baseline/sampling (untuk progres x/60 detik)
+  samplingElapsedSec: number; // total detik Sampling sesi aktif (termasuk bagian sebelum resume); dipakai syarat selesai 60 detik
   /** Waktu (ms) paket valid terakhir masuk; null bila belum ada */
   lastDataAt: number | null;
   /** Baris yang belum terkonfirmasi tersimpan di database (0 = semua aman) */
@@ -1096,6 +1097,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     formattedRemaining: timer.formattedRemaining,
     formattedRecordElapsed: timer.formattedRecordElapsed,
     recordElapsedSec: timer.recordElapsedSec,
+    samplingElapsedSec: samplingBaseSecRef.current + timer.recordElapsedSec,
     lastDataAt,
     unsyncedCount,
     purgingElapsedSec: timer.purgingElapsedSec,
