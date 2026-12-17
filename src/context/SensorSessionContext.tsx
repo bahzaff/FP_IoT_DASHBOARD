@@ -13,6 +13,7 @@ import {
   SAMPLING_TARGET_ROWS,
   SAMPLING_MIN_SECONDS,
   INTERVAL_KIRIM_MS,
+  TOTAL_SESI,
   BaudRate,
   ConnectionMode,
   DEFAULT_SOIL_GROUPS,
@@ -996,7 +997,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     samplingCountRef.current = 0;
     baselineBufferRef.current = [];
     setLogbook(createInitialLogbook(acquisitionStorage.loadDefaultLocation()));
-    setAlertMessage('Data 20 sesi sudah dihapus.');
+    setAlertMessage(`Data ${TOTAL_SESI} sesi sudah dihapus.`);
   }, [timer]);
 
   // Exports & Page 2 Transfer
