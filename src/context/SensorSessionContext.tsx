@@ -9,6 +9,10 @@ import React, {
 } from 'react';
 import {
   ALL_SESSION_CODES,
+  BASELINE_TARGET_ROWS,
+  SAMPLING_TARGET_ROWS,
+  SAMPLING_MIN_SECONDS,
+  INTERVAL_KIRIM_MS,
   BaudRate,
   ConnectionMode,
   DEFAULT_SOIL_GROUPS,
@@ -96,6 +100,7 @@ interface SensorSessionContextValue {
   formattedRemaining: string;
   /** Stopwatch Baseline / Sampling yang sedang berjalan */
   formattedRecordElapsed: string;
+  recordElapsedSec: number; // detik berjalan fase baseline/sampling (untuk progres x/60 detik)
   /** Waktu (ms) paket valid terakhir masuk; null bila belum ada */
   lastDataAt: number | null;
   /** Baris yang belum terkonfirmasi tersimpan di database (0 = semua aman) */
@@ -166,9 +171,11 @@ interface SensorSessionContextValue {
 
 const SensorSessionContext = createContext<SensorSessionContextValue | null>(null);
 
-const WINDOW_LIMIT = 90; // 90 points @ 2s = 3 minutes
-const BASELINE_TARGET_ROWS = 15; // 30 seconds @ 2s
-const SAMPLING_TARGET_ROWS = 45; // 90 seconds @ 2s (samakan dengan SAMPLING_TARGET di ExperimentWorkflowPanel)
+const WINDOW_LIMIT = 90; // 90 points @ 1s = 1,5 menit grafik live
+
+// Target perekaman (didefinisikan di types/sensor.ts, diekspor ulang supaya UI membaca dari sini):
+// Baseline = 30 baris (30 detik @ 1 detik). Sampling = minimal 60 baris DAN minimal 60 detik.
+export { BASELINE_TARGET_ROWS, SAMPLING_TARGET_ROWS, SAMPLING_MIN_SECONDS };
 
 const WARM_KEY = 'soil-mq5-warm';
 const WARM_GRACE_MS = 5 * 60 * 1000; // sensor dianggap masih panas bila data terakhir < 5 menit lalu
@@ -559,6 +566,11 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     },
   });
 
+  // Lama Sampling (detik) untuk syarat "minimal 60 detik": stopwatch timer + data lama saat melanjutkan setelah refresh
+  const samplingBaseSecRef = useRef<number>(0);
+  const samplingElapsedRef = useRef<number>(0);
+  samplingElapsedRef.current = samplingBaseSecRef.current + timer.recordElapsedSec;
+
   const phaseRef = useRef<ExperimentPhase>(timer.phase);
   const timerRunningRef = useRef<boolean>(timer.isRunning);
   useEffect(() => {
@@ -566,7 +578,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     timerRunningRef.current = timer.isRunning;
   }, [timer.phase, timer.isRunning]);
 
-  // Status sesi mengikuti data yang benar-benar ada: 45 baris Sampling tersimpan = sesi selesai.
+  // Status sesi mengikuti data yang benar-benar ada: 60 baris Sampling tersimpan = sesi selesai.
   // Angka hanya boleh naik di sini, supaya data yang belum termuat tidak membuat sesi mundur.
   useEffect(() => {
     if (!allRecordedRows.length) return;
@@ -706,7 +718,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         return next;
       });
 
-      // Guided Experiment Auto-Recording for Baseline (target 15) & Sampling (target 45)
+      // Guided Experiment Auto-Recording for Baseline (30 baris) & Sampling (60 baris dan 60 detik)
       if (timerRunningRef.current && currentPhase === 'baseline') {
         if (baselineBufferRef.current.length < BASELINE_TARGET_ROWS) {
           baselineBufferRef.current.push(vals);
@@ -726,7 +738,12 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         }
       } else if (timerRunningRef.current && currentPhase === 'sampling') {
-        if (samplingCountRef.current < SAMPLING_TARGET_ROWS) {
+        // Sampling selesai bila KEDUANYA terpenuhi: >= 60 baris DAN >= 60 detik.
+        // Selama salah satu belum, baris baru tetap direkam.
+        const samplingDone =
+          samplingCountRef.current >= SAMPLING_TARGET_ROWS &&
+          samplingElapsedRef.current >= SAMPLING_MIN_SECONDS;
+        if (!samplingDone) {
           samplingCountRef.current += 1;
           const sCount = samplingCountRef.current;
 
@@ -738,7 +755,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((e) => (e.code === sessionCode ? { ...e, sampleCount: sCount } : e))
           );
 
-          if (sCount >= SAMPLING_TARGET_ROWS) {
+          if (sCount >= SAMPLING_TARGET_ROWS && samplingElapsedRef.current >= SAMPLING_MIN_SECONDS) {
             timer.stopPhase();
             finalizeSamplingPhase(sessionCode, sCount);
           }
@@ -748,7 +765,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     [timer, lockBaselineFromBuffer, finalizeSamplingPhase, pushRow, markWarm]
   );
 
-  // Unified Sensor Stream Hook (WiFi / Serial / 2s Simulator)
+  // Unified Sensor Stream Hook (WiFi / Serial / Simulator 1 detik)
   const stream = useSensorStream({
     activeGroup: activeGroupCode,
     activePhase: timer.phase,
@@ -867,6 +884,9 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
         samplingCountRef.current = have;
+        // Stopwatch mulai dari 0 setelah refresh: hitung data lama (1 baris = INTERVAL_KIRIM_MS) sebagai waktu yang sudah lewat
+        samplingBaseSecRef.current =
+          timer.recordElapsedSec === 0 ? Math.floor((have * INTERVAL_KIRIM_MS) / 1000) : 0;
         setLogbook((prev) =>
           prev.map((e) =>
             e.code === code
@@ -886,6 +906,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       dropPhaseRows(code, 'sampling');
       samplingCountRef.current = 0;
+      samplingBaseSecRef.current = 0;
       setSensorStats(buildEmptyStats());
       setLogbook((prev) =>
         prev.map((e) =>
@@ -1073,6 +1094,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     remainingSec: timer.remainingSec,
     formattedRemaining: timer.formattedRemaining,
     formattedRecordElapsed: timer.formattedRecordElapsed,
+    recordElapsedSec: timer.recordElapsedSec,
     lastDataAt,
     unsyncedCount,
     purgingElapsedSec: timer.purgingElapsedSec,

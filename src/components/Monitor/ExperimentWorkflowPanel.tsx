@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Lock, RotateCcw, Square, TriangleAlert } from 'lucide-react';
 import { useSensorSession } from '../../context/SensorSessionContext';
-import { SENSOR_META } from '../../types/sensor';
+import { BASELINE_TARGET_ROWS, SAMPLING_TARGET_ROWS, SENSOR_META } from '../../types/sensor';
 import { rowSource } from '../../utils/dataSource';
 import { ConfirmDialog } from '../ConfirmDialog';
 
@@ -13,9 +13,9 @@ const STEPS = [
   { name: 'Bersihkan', term: 'purging' },
 ];
 
-export const BASELINE_TARGET = 15;
-export const SAMPLING_TARGET = 45; // 90 detik @ 2 detik
-/** Data dianggap macet bila tidak ada paket selama ini (alat mengirim tiap 2 detik) */
+export const BASELINE_TARGET = BASELINE_TARGET_ROWS; // 30 baris, nilai asli di types/sensor.ts
+export const SAMPLING_TARGET = SAMPLING_TARGET_ROWS; // 60 baris (dan minimal 60 detik)
+/** Data dianggap macet bila tidak ada paket selama ini (alat mengirim tiap 1 detik) */
 export const STALL_SEC = 6;
 
 interface PendingConfirm {

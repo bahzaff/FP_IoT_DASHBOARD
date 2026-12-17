@@ -28,73 +28,54 @@ export const DEFAULT_SOIL_GROUPS: Record<SoilGroupCode, SoilGroupConfig> = {
   G0: {
     code: 'G0',
     name: 'Lokasi 1 (Titik A)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-1 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-1 (U1–U20).',
     color: 'var(--g0)',
   },
   G1: {
     code: 'G1',
     name: 'Lokasi 2 (Titik B)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-2 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-2 (U1–U20).',
     color: 'var(--g1)',
   },
   G2: {
     code: 'G2',
     name: 'Lokasi 3 (Titik C)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-3 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-3 (U1–U20).',
     color: 'var(--g2)',
   },
   G3: {
     code: 'G3',
     name: 'Lokasi 4 (Titik D)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-4 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-4 (U1–U20).',
     color: 'var(--g3)',
   },
 };
 
-export type SessionCode =
-  | 'G0_U1'
-  | 'G0_U2'
-  | 'G0_U3'
-  | 'G0_U4'
-  | 'G0_U5'
-  | 'G1_U1'
-  | 'G1_U2'
-  | 'G1_U3'
-  | 'G1_U4'
-  | 'G1_U5'
-  | 'G2_U1'
-  | 'G2_U2'
-  | 'G2_U3'
-  | 'G2_U4'
-  | 'G2_U5'
-  | 'G3_U1'
-  | 'G3_U2'
-  | 'G3_U3'
-  | 'G3_U4'
-  | 'G3_U5';
+/** Jumlah ulangan (U1..U20) di setiap lokasi. Revisi dosen: dulu 5, sekarang 20. */
+export const ULANGAN_PER_LOKASI = 20;
 
-export const ALL_SESSION_CODES: SessionCode[] = [
-  'G0_U1',
-  'G0_U2',
-  'G0_U3',
-  'G0_U4',
-  'G0_U5',
-  'G1_U1',
-  'G1_U2',
-  'G1_U3',
-  'G1_U4',
-  'G1_U5',
-  'G2_U1',
-  'G2_U2',
-  'G2_U3',
-  'G2_U4',
-  'G2_U5',
-  'G3_U1',
-  'G3_U2',
-  'G3_U3',
-  'G3_U4',
-  'G3_U5',
-];
+/** Kode sesi: lokasi + ulangan, contoh G0_U1 ... G3_U20 (4 lokasi x 20 ulangan = 80 sesi). */
+export type SessionCode = `${SoilGroupCode}_U${number}`;
+
+export const ALL_SESSION_CODES: SessionCode[] = SOIL_GROUP_CODES.flatMap((g) =>
+  Array.from({ length: ULANGAN_PER_LOKASI }, (_, i) => `${g}_U${i + 1}` as SessionCode)
+);
+
+export const TOTAL_SESI = ALL_SESSION_CODES.length; // 80
+
+// ---- Target perekaman per sesi (revisi dosen) ----
+/** Alat mengirim satu paket data tiap 1 detik (dulu 2 detik). */
+export const INTERVAL_KIRIM_MS = 1000;
+/** Baseline: berhenti di 30 baris (= 30 detik @ 1 detik). */
+export const BASELINE_TARGET_ROWS = 30;
+/** Sampling: minimal 60 baris DAN minimal 60 detik. Fase baru selesai bila keduanya terpenuhi. */
+export const SAMPLING_TARGET_ROWS = 60;
+export const SAMPLING_MIN_SECONDS = 60;
+
+/** Nomor ulangan dari kode sesi: G2_U13 -> 13 */
+export function getUlanganFromSession(code: SessionCode): number {
+  return Number(code.slice(4));
+}
 
 export function getGroupFromSession(code: SessionCode): SoilGroupCode {
   return code.slice(0, 2) as SoilGroupCode;
@@ -125,7 +106,7 @@ export interface SensorReadingRow extends FiveSensorValues {
 }
 
 export interface SessionLogEntry {
-  sessionNumber: number; // 1..12
+  sessionNumber: number; // 1..80
   code: SessionCode;
   groupCode: SoilGroupCode;
   date: string;
@@ -134,8 +115,8 @@ export interface SessionLogEntry {
   endTime: string;
   baseline: FiveSensorValues | null;
   purgingDurationSec: number;
-  sampleCount: number; // Target 45
-  baselineCount: number; // Target 15
+  sampleCount: number; // Target 60 baris dan 60 detik
+  baselineCount: number; // Target 30 baris
   notes: string;
   completed: boolean;
 }
