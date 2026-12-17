@@ -93,6 +93,7 @@ void setup() {
 }
 
 void loop() {
+  unsigned long mulaiSiklus = millis();
   int mq2   = readMqSafe(PIN_MQ2);
   int mq3   = readMqSafe(PIN_MQ3);
   int mq4   = readMqSafe(PIN_MQ4);
@@ -126,7 +127,8 @@ void loop() {
     http.end();
   }
 
-  delay(2000);
+  // Kirim 1 paket tiap 1 detik: tunggu sisa waktu sejak awal siklus
+  while (millis() - mulaiSiklus < 1000) delay(5);
 }`;
 }
 
@@ -135,7 +137,7 @@ export function getEsp32WifiPowerbankSketch(endpointUrl: string): string {
 // Khusus pemakaian di luar ruangan hanya dengan 1 Powerbank:
 // - Pompa Relay (GPIO 10) dikunci OFF agar PB tidak mati/trip terkena inrush current motor
 // - Daya pancar WiFi diturunkan ke 11 dBm agar puncak arus lebih ringan & stabil
-// - Tetap membaca 5 sensor MQ (MQ-2, MQ-3, MQ-4, MQ-8, MQ-135) penuh tiap 2 detik
+// - Tetap membaca 5 sensor MQ (MQ-2, MQ-3, MQ-4, MQ-8, MQ-135) penuh tiap 1 detik
 
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -222,6 +224,7 @@ void setup() {
 }
 
 void loop() {
+  unsigned long mulaiSiklus = millis();
   int mq2   = readMqSafe(PIN_MQ2);
   int mq3   = readMqSafe(PIN_MQ3);
   int mq4   = readMqSafe(PIN_MQ4);
@@ -250,12 +253,13 @@ void loop() {
     http.end();
   }
 
-  delay(2000);
+  // Kirim 1 paket tiap 1 detik: tunggu sisa waktu sejak awal siklus
+  while (millis() - mulaiSiklus < 1000) delay(5);
 }`;
 }
 
 export function getEsp32SerialSketch(baudRate: BaudRate): string {
-  return `// ESP32-C3 — Mode USB Web Serial (Opsional tanpa WiFi, interval 2 detik)
+  return `// ESP32-C3 — Mode USB Web Serial (Opsional tanpa WiFi, interval 1 detik)
 // Pastikan di Arduino IDE: Tools -> USB CDC On Boot -> Enabled
 
 #include <Wire.h>
@@ -303,6 +307,7 @@ void setup() {
 }
 
 void loop() {
+  unsigned long mulaiSiklus = millis();
   int mq2   = readMqSafe(PIN_MQ2);
   int mq3   = readMqSafe(PIN_MQ3);
   int mq4   = readMqSafe(PIN_MQ4);
@@ -321,6 +326,7 @@ void loop() {
   Serial.print(",\\"mq135\\":"); Serial.print(mq135);
   Serial.println("}");
 
-  delay(2000);
+  // Kirim 1 paket tiap 1 detik: tunggu sisa waktu sejak awal siklus
+  while (millis() - mulaiSiklus < 1000) delay(5);
 }`;
 }
