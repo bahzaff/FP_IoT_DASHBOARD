@@ -580,6 +580,25 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     timerRunningRef.current = timer.isRunning;
   }, [timer.phase, timer.isRunning]);
 
+  // Selesaikan Sampling bila KEDUA syarat terpenuhi (>= 60 baris DAN >= 60 detik).
+  // Dipanggil dari dua tempat: tiap paket data masuk, dan tiap detik dari stopwatch (effect di bawah),
+  // sehingga sesi tetap selesai walau tidak ada paket baru setelah detik ke-60.
+  // samplingFinalizedRef menjaga agar stopPhase + finalize hanya jalan satu kali per Sampling.
+  const samplingFinalizedRef = useRef<boolean>(false);
+  const finishSamplingIfReady = useCallback(() => {
+    if (samplingFinalizedRef.current) return;
+    if (phaseRef.current !== 'sampling' || !timerRunningRef.current) return;
+    const count = samplingCountRef.current;
+    if (count < SAMPLING_TARGET_ROWS || samplingElapsedRef.current < SAMPLING_MIN_SECONDS) return;
+    samplingFinalizedRef.current = true;
+    timer.stopPhase();
+    finalizeSamplingPhase(activeSessionRef.current, count);
+  }, [timer, finalizeSamplingPhase]);
+
+  useEffect(() => {
+    finishSamplingIfReady();
+  }, [timer.recordElapsedSec, timer.phase, timer.isRunning, finishSamplingIfReady]);
+
   // Status sesi mengikuti data yang benar-benar ada: 60 baris Sampling tersimpan = sesi selesai.
   // Angka hanya boleh naik di sini, supaya data yang belum termuat tidak membuat sesi mundur.
   useEffect(() => {
@@ -757,14 +776,13 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((e) => (e.code === sessionCode ? { ...e, sampleCount: sCount } : e))
           );
 
-          if (sCount >= SAMPLING_TARGET_ROWS && samplingElapsedRef.current >= SAMPLING_MIN_SECONDS) {
-            timer.stopPhase();
-            finalizeSamplingPhase(sessionCode, sCount);
-          }
         }
+        // Cek selesai di setiap paket, juga bila baris ke-60 masuk saat detik masih 59:
+        // paket berikutnya (atau tick stopwatch) tetap menutup fase.
+        finishSamplingIfReady();
       }
     },
-    [timer, lockBaselineFromBuffer, finalizeSamplingPhase, pushRow, markWarm]
+    [timer, lockBaselineFromBuffer, finishSamplingIfReady, pushRow, markWarm]
   );
 
   // Unified Sensor Stream Hook (WiFi / Serial / Simulator 1 detik)
@@ -886,6 +904,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
         samplingCountRef.current = have;
+        samplingFinalizedRef.current = false;
         // Stopwatch mulai dari 0 setelah refresh: hitung data lama (1 baris = INTERVAL_KIRIM_MS) sebagai waktu yang sudah lewat
         samplingBaseSecRef.current =
           timer.recordElapsedSec === 0 ? Math.floor((have * INTERVAL_KIRIM_MS) / 1000) : 0;
@@ -909,6 +928,7 @@ export const SensorSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       dropPhaseRows(code, 'sampling');
       samplingCountRef.current = 0;
       samplingBaseSecRef.current = 0;
+      samplingFinalizedRef.current = false;
       setSensorStats(buildEmptyStats());
       setLogbook((prev) =>
         prev.map((e) =>
