@@ -1,17 +1,10 @@
 import React, { useRef, useState } from 'react';
 import Papa from 'papaparse';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Database,
-  FileSpreadsheet,
-  Filter,
-  Sparkles,
-  UploadCloud,
-} from 'lucide-react';
+import { UploadCloud } from 'lucide-react';
 import { CsvImportSummary } from '../../types/sensor';
 import { parseAcquisitionCsvFile, parseAcquisitionCsvText } from '../../utils/csvHelper';
-import { generateSample1080Dataset } from '../../utils/sampleDataset';
+import { generateSampleDataset, JUMLAH_BARIS_CONTOH } from '../../utils/sampleDataset';
+import { TOTAL_SESI } from '../../types/sensor';
 
 interface CsvUploaderCardProps {
   dataset: CsvImportSummary | null;
@@ -55,15 +48,15 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
     if (file) void handleFile(file);
   };
 
-  const handleLoadSample1080 = () => {
+  const handleLoadSample = () => {
     setError(null);
     try {
-      const rows = generateSample1080Dataset();
+      const rows = generateSampleDataset();
       const csvText = Papa.unparse(rows);
-      const summary = parseAcquisitionCsvText(csvText, 'sample_tanah_G0_G3_1800baris.csv');
+      const summary = parseAcquisitionCsvText(csvText, `contoh_tanah_G0_G3_${JUMLAH_BARIS_CONTOH}baris.csv`);
       onDatasetLoaded(summary);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat dataset sampel 1.800 baris.');
+      setError(err instanceof Error ? err.message : 'Gagal membuat data contoh.');
     }
   };
 
@@ -76,13 +69,10 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
   const previewRows = activeRows.slice(0, 10);
 
   return (
-    <section className="rounded-2xl bg-panel border border-line p-5 space-y-4">
+    <section className="card space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-ink flex items-center gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-leaf" />
-            <span>1. Pilih data</span>
-          </h2>
+          <h2 className="text-base font-bold text-ink">1. Pilih data</h2>
           <p className="text-xs text-muted">
             Kolom standar: <code className="font-mono">timestamp, session_code, phase, mq2, mq3, mq4, mq8, mq135</code>
           </p>
@@ -92,33 +82,29 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
           {onLoadFromNeon && dbConnected && (
             <button
               onClick={onLoadFromNeon}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-leaf hover:bg-leaf/90 text-onleaf text-xs font-bold transition-all"
+              className="btn-primary text-xs"
             >
-              <Database className="h-3.5 w-3.5" />
-              <span>Muat dari Neon DB ({neonRowCount} baris)</span>
+              Muat dari Neon DB ({neonRowCount} baris)
             </button>
           )}
 
           <button
-            onClick={handleLoadSample1080}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-leaf hover:bg-leaf/90 text-onleaf text-xs font-bold transition-all"
+            onClick={handleLoadSample}
+            className="btn-secondary text-xs"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Pakai data contoh (1.800 baris)</span>
+            Pakai data contoh
           </button>
         </div>
       </div>
 
       {sourceBanner && (
-        <div className="flex items-center gap-2 rounded-2xl bg-leaf/10 border border-leaf/25 px-4 py-2.5 text-xs text-leaf">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div className="border-l-2 border-leaf pl-3 py-1 text-xs text-ink">
           <span>{sourceBanner}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-2xl bg-danger/10 border border-danger/30 px-4 py-2.5 text-xs text-danger">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="border-l-2 border-danger pl-3 py-1 text-xs text-danger">
           <span>{error}</span>
         </div>
       )}
@@ -132,7 +118,7 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
+        className={`cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
           isDragging
             ? 'border-leaf bg-leaf/10'
             : 'border-line hover:border-leaf/60 bg-inset'
@@ -149,15 +135,13 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
           }}
           className="hidden"
         />
-        <div className="mx-auto h-11 w-11 rounded-2xl bg-leaf/12 text-leaf flex items-center justify-center mb-2.5">
-          <UploadCloud className="h-5 w-5" />
-        </div>
+        <UploadCloud className="mx-auto h-5 w-5 text-leaf mb-2" />
         <div className="text-sm font-semibold text-ink">
           Seret & lepas file <code className="font-mono text-leaf">.csv</code> hasil akuisisi
           di sini, atau klik untuk unggah
         </div>
         <p className="text-xs text-muted mt-1">
-          Atau klik tombol <strong>Klasifikasikan data ini</strong> di halaman Catatan 20 sesi.
+          Atau klik tombol <strong>Klasifikasikan data ini</strong> di halaman Catatan {TOTAL_SESI} sesi.
         </p>
       </div>
 
@@ -165,24 +149,20 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
       {dataset && (
         <div className="space-y-4 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-inset border border-line font-semibold">
-                <Database className="h-3.5 w-3.5 text-leaf" />
-                {dataset.fileName}
-              </span>
-              <span className="px-3 py-1 rounded-full bg-leaf/12 text-leaf font-mono font-semibold">
-                {activeRows.length} baris siap diklasifikasi
-              </span>
-              {dataset.missingCellsHandled > 0 && (
-                <span className="px-3 py-1 rounded-full bg-warn/12 text-warn font-mono font-semibold">
-                  {dataset.missingCellsHandled} nilai kosong diisi rata-rata
-                </span>
-              )}
+            <div className="text-xs text-muted space-y-0.5">
+              <div className="font-semibold text-ink">{dataset.fileName}</div>
+              <div>
+                <span className="font-mono font-semibold text-leaf">{activeRows.length}</span> baris siap diklasifikasi
+                {dataset.missingCellsHandled > 0 && (
+                  <span className="text-warn">
+                    , {dataset.missingCellsHandled} nilai kosong diisi rata-rata
+                  </span>
+                )}
+              </div>
             </div>
 
             {dataset.hasPhaseColumn && (
-              <label className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-inset border border-line text-xs font-semibold text-ink cursor-pointer select-none">
-                <Filter className="h-3.5 w-3.5 text-leaf" />
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={onlySamplingPhase}
@@ -194,11 +174,11 @@ export const CsvUploaderCard: React.FC<CsvUploaderCardProps> = ({
             )}
           </div>
 
-          <details className="rounded-2xl border border-line overflow-hidden">
-            <summary className="cursor-pointer px-4 py-2 text-xs font-semibold">
+          <details className="border-t border-line pt-3">
+            <summary className="cursor-pointer text-xs font-semibold">
               Lihat 10 baris pertama ({activeRows.length} dari {dataset.totalRows} baris)
             </summary>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto mt-3">
               <table className="w-full text-xs text-left">
                 <thead className="bg-inset text-muted font-mono">
                   <tr>

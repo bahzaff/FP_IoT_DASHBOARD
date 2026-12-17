@@ -41,9 +41,9 @@ const long MQ3_ZOOM_MIN_MV = 4200;
 const long MQ3_ZOOM_MAX_MV = 4700;
 
 const long          GMT_OFFSET_SEC        = 7 * 3600;
-const unsigned long KIRIM_TIAP_MS         = 2000;
+const unsigned long KIRIM_TIAP_MS         = 1000;
 const unsigned long WIFI_COBA_TIAP_MS     = 10000;
-const int           GAGAL_MAKS_POMPA_MATI = 5;   // 5 x 2 dtk = 10 dtk tanpa server -> pompa OFF
+const int           GAGAL_MAKS_POMPA_MATI = 10;  // 10 x 1 dtk = 10 dtk tanpa server -> pompa OFF
 const uint16_t      I2C_TIMEOUT_MS        = 20;  // batas tunggu ADS1115, supaya alat tidak hang
 
 

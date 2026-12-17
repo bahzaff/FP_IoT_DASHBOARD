@@ -10,7 +10,7 @@ import {
 
 /**
  * Built-in HTTP/SSE receiver for ESP32 Wi-Fi + Neon PostgreSQL API middleware.
- * - ESP32 POSTs JSON to /api/sensor every 2s and receives {"pump": true/false}
+ * - ESP32 POSTs JSON to /api/sensor every 1s and receives {"pump": true/false}
  * - React frontend syncs sensor_readings, session_logbook, and soil_groups with Neon DB
  */
 function esp32AndNeonPlugin(databaseUrl: string): Plugin {

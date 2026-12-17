@@ -6,6 +6,7 @@ import {
   DEFAULT_DELTA_RULE_THRESHOLDS,
   SoilClassificationResult,
   SoilRuleThresholds,
+  TOTAL_SESI,
 } from '../types/sensor';
 import { useSensorSession } from '../context/SensorSessionContext';
 import { parseAcquisitionCsvText } from '../utils/csvHelper';
@@ -66,7 +67,7 @@ export const ClassificationPage: React.FC = () => {
       loadRowsIntoState(
         transferredDataset.rows,
         transferredDataset.fileName,
-        `Menerima ${transferredDataset.rows.length} baris langsung dari Catatan 20 sesi.`
+        `Menerima ${transferredDataset.rows.length} baris langsung dari Catatan ${TOTAL_SESI} sesi.`
       );
       clearTransferredDataset();
     }

@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Lock, RotateCcw, Square, TriangleAlert } from 'lucide-react';
 import { useSensorSession } from '../../context/SensorSessionContext';
-import { SENSOR_META } from '../../types/sensor';
+import {
+  BASELINE_TARGET_ROWS,
+  INTERVAL_KIRIM_MS,
+  SAMPLING_MIN_SECONDS,
+  SAMPLING_TARGET_ROWS,
+  SENSOR_META,
+} from '../../types/sensor';
 import { rowSource } from '../../utils/dataSource';
 import { ConfirmDialog } from '../ConfirmDialog';
 
@@ -13,9 +19,9 @@ const STEPS = [
   { name: 'Bersihkan', term: 'purging' },
 ];
 
-export const BASELINE_TARGET = 15;
-export const SAMPLING_TARGET = 45; // 90 detik @ 2 detik
-/** Data dianggap macet bila tidak ada paket selama ini (alat mengirim tiap 2 detik) */
+export const BASELINE_TARGET = BASELINE_TARGET_ROWS; // 30 baris, nilai asli di types/sensor.ts
+export const SAMPLING_TARGET = SAMPLING_TARGET_ROWS; // 60 baris (dan minimal 60 detik)
+/** Data dianggap macet bila tidak ada paket selama ini (alat mengirim tiap 1 detik) */
 export const STALL_SEC = 6;
 
 interface PendingConfirm {
@@ -47,6 +53,7 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     isTimerRunning,
     formattedRemaining,
     formattedRecordElapsed,
+    samplingElapsedSec,
     remainingSec,
     purgingElapsedSec,
     preheatDurationSec,
@@ -191,6 +198,47 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     </div>
   );
 
+  // Sampling selesai bila DUA syarat terpenuhi: waktu dan jumlah data
+  const samplingSeconds =
+    phase === 'sampling' ? samplingElapsedSec : Math.floor((samplingRows * INTERVAL_KIRIM_MS) / 1000);
+  const meter = (label: string, value: number, target: number, unit: string) => {
+    const met = value >= target;
+    return (
+      <div className="w-full">
+        <div className="flex items-baseline justify-between gap-3 text-sm">
+          <span className="font-bold">{label}</span>
+          <span className="flex items-center gap-1 font-mono font-bold tabular-nums">
+            {met && <Check className="h-3.5 w-3.5 text-leaf" aria-label="terpenuhi" />}
+            {Math.min(value, target)}/{target} {unit}
+          </span>
+        </div>
+        <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-line">
+          <div
+            className={`h-full ${met ? 'bg-leaf' : 'bg-soil'}`}
+            style={{ width: `${Math.min(100, (value / target) * 100)}%` }}
+          />
+        </div>
+      </div>
+    );
+  };
+  const samplingProgress = (rowsNow: number, secNow: number) => {
+    const waitRows = rowsNow < SAMPLING_TARGET && secNow >= SAMPLING_MIN_SECONDS;
+    const waitTime = rowsNow >= SAMPLING_TARGET && secNow < SAMPLING_MIN_SECONDS;
+    return (
+      <div className="w-full max-w-md space-y-2.5">
+        {meter('Waktu', secNow, SAMPLING_MIN_SECONDS, 'detik')}
+        {meter('Data masuk', rowsNow, SAMPLING_TARGET, 'baris')}
+        <p className="text-xs text-muted">
+          {waitRows
+            ? `Waktu sudah cukup. Menunggu ${SAMPLING_TARGET - rowsNow} data lagi.`
+            : waitTime
+            ? `Data sudah cukup. Menunggu ${SAMPLING_MIN_SECONDS - secNow} detik lagi.`
+            : `Sampling selesai sendiri setelah ${SAMPLING_MIN_SECONDS} detik dan ${SAMPLING_TARGET} baris terpenuhi.`}
+        </p>
+      </div>
+    );
+  };
+
   const primary = 'btn-primary w-full !py-3.5 !text-base sm:w-auto sm:!px-10';
   const restartLink = (label: string, onClick: () => void) => (
     <button onClick={onClick} disabled={blocked} className="btn-link min-h-11">
@@ -282,11 +330,11 @@ export const ExperimentWorkflowPanel: React.FC = () => {
     const partial = phase === 'idle' && samplingRows > 0 && samplingRows < SAMPLING_TARGET;
     instruction = partial
       ? `Sampling sempat berhenti di ${samplingRows} baris. Pastikan sampel tanah masih di chamber, lalu lanjutkan.`
-      : `Masukkan sampel tanah ke chamber, lalu tutup. Berhenti sendiri di ${SAMPLING_TARGET} baris.`;
+      : `Masukkan sampel tanah ke chamber, lalu tutup. Selesai sendiri setelah ${SAMPLING_MIN_SECONDS} detik dan ${SAMPLING_TARGET} baris terpenuhi.`;
     body = (
       <>
         {phase === 'sampling' && timer(formattedRecordElapsed, 'Waktu berjalan')}
-        {progress(phase === 'sampling' ? sampleCount : samplingRows, SAMPLING_TARGET)}
+        {samplingProgress(phase === 'sampling' ? sampleCount : samplingRows, samplingSeconds)}
         {phase !== 'idle' ? (
           stopControls
         ) : partial ? (
@@ -302,7 +350,7 @@ export const ExperimentWorkflowPanel: React.FC = () => {
         ) : (
           <>
             <button onClick={() => startSamplingPhase('restart')} disabled={blocked} className={primary}>
-              Mulai Sampling (sampai {SAMPLING_TARGET} baris)
+              Mulai Sampling ({SAMPLING_MIN_SECONDS} detik, {SAMPLING_TARGET} baris)
             </button>
             {restartLink('Ukur ulang Baseline', askRestartBaseline)}
           </>
@@ -344,15 +392,16 @@ export const ExperimentWorkflowPanel: React.FC = () => {
             <div className="mb-1.5 text-sm font-bold">
               {baselineStability.stableCount}/5 sensor stabil (±10%)
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
               {baselineStability.items.map((item) => (
                 <span
                   key={item.key}
-                  className={`rounded-lg border px-2 py-1 font-mono text-xs font-semibold ${
-                    item.withinTolerance ? 'border-leaf bg-leaf/10' : 'border-warn bg-warn/10'
+                  className={`font-mono text-xs font-semibold ${
+                    item.withinTolerance ? 'text-leaf' : 'text-warn'
                   }`}
                 >
-                  {item.withinTolerance ? '✓' : '…'} {SENSOR_META[item.key].label} {item.deviationPct}%
+                  {SENSOR_META[item.key].label} {item.deviationPct}%{' '}
+                  {item.withinTolerance ? 'stabil' : 'belum'}
                 </span>
               ))}
             </div>
@@ -428,17 +477,17 @@ export const ExperimentWorkflowPanel: React.FC = () => {
               onChange={(e) => setSimulatorIntervalMs(Number(e.target.value))}
               className="field !w-auto !py-1 !text-xs"
             >
-              <option value={2000}>Asli (2 detik)</option>
-              <option value={500}>Demo cepat (0,5 detik)</option>
+              <option value={INTERVAL_KIRIM_MS}>Asli (1 detik)</option>
+              <option value={250}>Demo cepat (0,25 detik)</option>
             </select>
           </label>
         )}
       </div>
 
-      <ul className="grid gap-1.5 sm:grid-cols-2">
+      <ul className="grid gap-x-6 sm:grid-cols-2">
         {STEPS.map((step, i) =>
           i === active ? null : (
-            <li key={step.name} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs">
+            <li key={step.name} className="flex items-center gap-2 border-b border-line py-2 text-xs">
               {done[i] ? (
                 <Check className="h-4 w-4 shrink-0 text-leaf" />
               ) : (

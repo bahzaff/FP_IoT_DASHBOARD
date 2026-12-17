@@ -14,7 +14,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { GitCompareArrows, Layers } from 'lucide-react';
 import { gridStroke, tick, tooltipStyle } from '../../utils/chartTheme';
 import {
   SOIL_GROUP_CODES,
@@ -54,17 +53,14 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
 
   return (
     <section className="space-y-5">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* CHART 1: Baseline vs Sampling per Lokasi (G0..G3) */}
-        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col space-y-4">
+        <div className="flex flex-col space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <GitCompareArrows className="h-4 w-4 text-leaf" />
-                <span>Perbandingan Baseline vs Sampling per Lokasi</span>
-              </h3>
+              <h3 className="text-sm font-bold text-ink">Baseline dan sampling per lokasi</h3>
               <p className="text-xs text-muted">
-                Rata-rata Baseline Awal dibanding fase Sampling pada lokasi terpilih
+                Rata-rata baseline awal dibanding fase sampling di lokasi yang dipilih
               </p>
             </div>
           </div>
@@ -77,18 +73,10 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                 <button
                   key={loc.code}
                   onClick={() => setSelectedLoc(loc.code)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                    isSelected
-                      ? 'bg-ink text-panel border-transparent'
-                      : 'bg-inset border-line text-ink'
-                  }`}
+                  className={isSelected ? 'tab-on' : 'tab'}
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: loc.color }}
-                  />
                   <span>
-                    {loc.code} · {loc.name}
+                    {loc.code} {loc.name}
                   </span>
                   <span className="font-mono text-[10px] opacity-75">
                     ({loc.samplingCount})
@@ -101,7 +89,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
           {/* Grouped Bar Chart: Baseline vs Sampling */}
           <div className="h-[250px] w-full">
             {activeLocData.samplingCount === 0 ? (
-              <div className="h-full rounded-2xl border border-dashed border-line flex items-center justify-center text-xs text-muted">
+              <div className="h-full border-y border-dashed border-line flex items-center justify-center text-xs text-muted">
                 Belum ada data untuk lokasi {activeLocData.code} ({activeLocData.name}).
               </div>
             ) : (
@@ -129,7 +117,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                   {activeLocData.hasBaseline && (
                     <Bar
                       dataKey="baseline"
-                      name="Baseline Awal"
+                      name="Baseline awal"
                       fill="rgb(var(--muted))"
                       radius={[6, 6, 0, 0]}
                     />
@@ -147,11 +135,11 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
 
           {/* 5 Delta Summary Pills */}
           {activeLocData.samplingCount > 0 && activeLocData.hasBaseline && (
-            <div className="grid grid-cols-5 gap-1.5 pt-1">
+            <div className="grid grid-cols-5 gap-1.5 pt-3 border-t border-line">
               {activeLocData.points.map((pt) => (
                 <div
                   key={pt.sensorKey}
-                  className="rounded-xl bg-inset border border-line px-2 py-1.5 text-center"
+                  className="px-2 py-0.5 text-center"
                 >
                   <div className="text-[10px] font-mono text-muted">{pt.sensor}</div>
                   <div
@@ -173,15 +161,12 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
         </div>
 
         {/* CHART 2: Perbandingan Antar Lokasi (G0 vs G1 vs G2 vs G3) */}
-        <div className="rounded-2xl bg-panel border border-line p-5 flex flex-col space-y-4">
+        <div className="flex flex-col space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <Layers className="h-4 w-4 text-leaf" />
-                <span>Perbandingan Antar Lokasi (G0 – G3)</span>
-              </h3>
+              <h3 className="text-sm font-bold text-ink">Perbandingan antar lokasi (G0 sampai G3)</h3>
               <p className="text-xs text-muted">
-                Bandingkan profil 5 sensor antar tempat untuk menentukan klasifikasi sendiri
+                Profil 5 sensor di tiap tempat, berdampingan
               </p>
             </div>
 
@@ -195,7 +180,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                       : 'text-muted'
                   }`}
                 >
-                  Nilai Sampling
+                  Nilai sampling
                 </button>
                 <button
                   onClick={() => setCrossMetric('delta')}
@@ -205,7 +190,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                       : 'text-muted'
                   }`}
                 >
-                  Δ vs Baseline
+                  Selisih dari baseline
                 </button>
               </div>
 
@@ -218,7 +203,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                       : 'text-muted'
                   }`}
                 >
-                  Bar
+                  Batang
                 </button>
                 <button
                   onClick={() => setCrossChartType('radar')}
@@ -261,7 +246,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                     <Bar
                       key={code}
                       dataKey={code}
-                      name={`${code} · ${soilGroups[code].name}`}
+                      name={`${code} ${soilGroups[code].name}`}
                       fill={soilGroups[code].color}
                       radius={[5, 5, 0, 0]}
                     />
@@ -282,7 +267,7 @@ export const LocationComparisonSection: React.FC<LocationComparisonSectionProps>
                   {SOIL_GROUP_CODES.map((code) => (
                     <Radar
                       key={code}
-                      name={`${code} · ${soilGroups[code].name}`}
+                      name={`${code} ${soilGroups[code].name}`}
                       dataKey={code}
                       stroke={soilGroups[code].color}
                       fill={soilGroups[code].color}

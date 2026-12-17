@@ -6,11 +6,11 @@ export const SENSOR_META: Record<
   SensorKey,
   { key: SensorKey; label: string; gasHint: string; color: string }
 > = {
-  mq2: { key: 'mq2', label: 'MQ-2', gasHint: 'LPG · Asap · Gas Mudah Terbakar', color: 'var(--mq2)' },
-  mq3: { key: 'mq3', label: 'MQ-3', gasHint: 'Alkohol · VOC Penguraian Organik', color: 'var(--mq3)' },
-  mq4: { key: 'mq4', label: 'MQ-4', gasHint: 'Metana (CH4) · Anaerobik', color: 'var(--mq4)' },
-  mq8: { key: 'mq8', label: 'MQ-8', gasHint: 'Hidrogen (H2) · Pembusukan', color: 'var(--mq8)' },
-  mq135: { key: 'mq135', label: 'MQ-135', gasHint: 'CO2 · NH3 · Aktivitas Biologis', color: 'var(--mq135)' },
+  mq2: { key: 'mq2', label: 'MQ-2', gasHint: 'LPG, asap, gas mudah terbakar', color: 'var(--mq2)' },
+  mq3: { key: 'mq3', label: 'MQ-3', gasHint: 'Alkohol, VOC dari penguraian organik', color: 'var(--mq3)' },
+  mq4: { key: 'mq4', label: 'MQ-4', gasHint: 'Metana (CH4), kondisi anaerob', color: 'var(--mq4)' },
+  mq8: { key: 'mq8', label: 'MQ-8', gasHint: 'Hidrogen (H2), pembusukan', color: 'var(--mq8)' },
+  mq135: { key: 'mq135', label: 'MQ-135', gasHint: 'CO2, NH3, aktivitas biologis', color: 'var(--mq135)' },
 };
 
 export type SoilGroupCode = 'G0' | 'G1' | 'G2' | 'G3';
@@ -28,73 +28,54 @@ export const DEFAULT_SOIL_GROUPS: Record<SoilGroupCode, SoilGroupConfig> = {
   G0: {
     code: 'G0',
     name: 'Lokasi 1 (Titik A)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-1 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-1 (U1–U20).',
     color: 'var(--g0)',
   },
   G1: {
     code: 'G1',
     name: 'Lokasi 2 (Titik B)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-2 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-2 (U1–U20).',
     color: 'var(--g1)',
   },
   G2: {
     code: 'G2',
     name: 'Lokasi 3 (Titik C)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-3 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-3 (U1–U20).',
     color: 'var(--g2)',
   },
   G3: {
     code: 'G3',
     name: 'Lokasi 4 (Titik D)',
-    description: 'Titik pengambilan sampel tanah lokasi ke-4 (U1–U5).',
+    description: 'Titik pengambilan sampel tanah lokasi ke-4 (U1–U20).',
     color: 'var(--g3)',
   },
 };
 
-export type SessionCode =
-  | 'G0_U1'
-  | 'G0_U2'
-  | 'G0_U3'
-  | 'G0_U4'
-  | 'G0_U5'
-  | 'G1_U1'
-  | 'G1_U2'
-  | 'G1_U3'
-  | 'G1_U4'
-  | 'G1_U5'
-  | 'G2_U1'
-  | 'G2_U2'
-  | 'G2_U3'
-  | 'G2_U4'
-  | 'G2_U5'
-  | 'G3_U1'
-  | 'G3_U2'
-  | 'G3_U3'
-  | 'G3_U4'
-  | 'G3_U5';
+/** Jumlah ulangan (U1..U20) di setiap lokasi. Revisi dosen: dulu 5, sekarang 20. */
+export const ULANGAN_PER_LOKASI = 20;
 
-export const ALL_SESSION_CODES: SessionCode[] = [
-  'G0_U1',
-  'G0_U2',
-  'G0_U3',
-  'G0_U4',
-  'G0_U5',
-  'G1_U1',
-  'G1_U2',
-  'G1_U3',
-  'G1_U4',
-  'G1_U5',
-  'G2_U1',
-  'G2_U2',
-  'G2_U3',
-  'G2_U4',
-  'G2_U5',
-  'G3_U1',
-  'G3_U2',
-  'G3_U3',
-  'G3_U4',
-  'G3_U5',
-];
+/** Kode sesi: lokasi + ulangan, contoh G0_U1 ... G3_U20 (4 lokasi x 20 ulangan = 80 sesi). */
+export type SessionCode = `${SoilGroupCode}_U${number}`;
+
+export const ALL_SESSION_CODES: SessionCode[] = SOIL_GROUP_CODES.flatMap((g) =>
+  Array.from({ length: ULANGAN_PER_LOKASI }, (_, i) => `${g}_U${i + 1}` as SessionCode)
+);
+
+export const TOTAL_SESI = ALL_SESSION_CODES.length; // 80
+
+// ---- Target perekaman per sesi (revisi dosen) ----
+/** Alat mengirim satu paket data tiap 1 detik (dulu 2 detik). */
+export const INTERVAL_KIRIM_MS = 1000;
+/** Baseline: berhenti di 30 baris (= 30 detik @ 1 detik). */
+export const BASELINE_TARGET_ROWS = 30;
+/** Sampling: minimal 60 baris DAN minimal 60 detik. Fase baru selesai bila keduanya terpenuhi. */
+export const SAMPLING_TARGET_ROWS = 60;
+export const SAMPLING_MIN_SECONDS = 60;
+
+/** Nomor ulangan dari kode sesi: G2_U13 -> 13 */
+export function getUlanganFromSession(code: SessionCode): number {
+  return Number(code.slice(4));
+}
 
 export function getGroupFromSession(code: SessionCode): SoilGroupCode {
   return code.slice(0, 2) as SoilGroupCode;
@@ -125,7 +106,7 @@ export interface SensorReadingRow extends FiveSensorValues {
 }
 
 export interface SessionLogEntry {
-  sessionNumber: number; // 1..12
+  sessionNumber: number; // 1..80
   code: SessionCode;
   groupCode: SoilGroupCode;
   date: string;
@@ -134,8 +115,8 @@ export interface SessionLogEntry {
   endTime: string;
   baseline: FiveSensorValues | null;
   purgingDurationSec: number;
-  sampleCount: number; // Target 45
-  baselineCount: number; // Target 15
+  sampleCount: number; // Target 60 baris dan 60 detik
+  baselineCount: number; // Target 30 baris
   notes: string;
   completed: boolean;
 }
@@ -187,7 +168,7 @@ export const SOIL_CONDITIONS: Record<SoilConditionCode, SoilConditionMeta> = {
   KERING: {
     code: 'KERING',
     name: 'Tanah Kering',
-    description: 'Semua sensor utama sangat dekat baseline (Δ MQ-135 < 15, tanpa gas alkohol/metana — minim aktivitas biologis).',
+    description: 'Semua sensor utama sangat dekat baseline (Δ MQ-135 < 15, tanpa gas alkohol atau metana, aktivitas biologis minim).',
     color: 'var(--kelas-kering)',
   },
   SUBUR: {

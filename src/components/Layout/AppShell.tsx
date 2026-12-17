@@ -15,13 +15,14 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
+import { TOTAL_SESI } from '../../types/sensor';
 import { useSensorSession } from '../../context/SensorSessionContext';
 import { ArduinoGuideModal } from '../ArduinoGuideModal';
 import { SoilGroupConfigModal } from '../SoilGroupConfigModal';
 
 const PAGES = [
   { to: '/', label: 'Ukur', title: 'Ukur sampel tanah', icon: Activity },
-  { to: '/logbook', label: 'Catatan 20 sesi', title: 'Catatan 20 sesi', icon: ClipboardList },
+  { to: '/logbook', label: `Catatan ${TOTAL_SESI} sesi`, title: `Catatan ${TOTAL_SESI} sesi`, icon: ClipboardList },
   { to: '/classification', label: 'Klasifikasi', title: 'Klasifikasi kondisi tanah', icon: BarChart3 },
 ];
 
@@ -62,7 +63,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="flex items-center justify-between px-2 py-2">
           <div className="flex items-center gap-2.5 text-lg font-extrabold">
             <Sprout className="h-6 w-6" />
-            SOIL·MQ5
+            SOIL MQ5
           </div>
           <button onClick={() => setMenuOpen(false)} className="p-1 lg:hidden" aria-label="Tutup menu">
             <X className="h-5 w-5" />
@@ -82,7 +83,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             >
               <Icon className="h-4 w-4" />
               <span className="flex-1">{label}</span>
-              {to === '/logbook' && <span className="font-mono text-xs">{completedSessionsCount}/20</span>}
+              {to === '/logbook' && <span className="font-mono text-xs">{completedSessionsCount}/{TOTAL_SESI}</span>}
             </NavLink>
           ))}
         </nav>

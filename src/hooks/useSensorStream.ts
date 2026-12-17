@@ -32,7 +32,7 @@ export function useSensorStream({
   const [wsUrl, setWsUrl] = useState<string>('ws://192.168.1.50:81');
   const [httpPollUrl, setHttpPollUrl] = useState<string>('http://192.168.1.50/sensor');
   const [baudRate, setBaudRate] = useState<BaudRate>(115200);
-  const [simulatorIntervalMs, setSimulatorIntervalMs] = useState<number>(2000); // Default exact 2 seconds
+  const [simulatorIntervalMs, setSimulatorIntervalMs] = useState<number>(1000); // Default 1 detik, sama dengan interval kirim alat
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
 
   const isWebSerialSupported = typeof navigator !== 'undefined' && 'serial' in navigator;
@@ -191,7 +191,7 @@ export function useSensorStream({
         return;
       }
 
-      // transport === 'http_poll' (GET every 2s)
+      // transport === 'http_poll' (GET tiap 1 detik)
       const pollTarget = httpPollUrl.trim();
       if (!pollTarget.startsWith('http://') && !pollTarget.startsWith('https://')) {
         setIsConnecting(false);
@@ -217,7 +217,7 @@ export function useSensorStream({
       };
 
       void fetchOnce();
-      pollTimerRef.current = window.setInterval(() => void fetchOnce(), 2000);
+      pollTimerRef.current = window.setInterval(() => void fetchOnce(), 1000);
     },
     [disconnectAll, wifiTransport, wifiEndpointUrl, wsUrl, httpPollUrl]
   );

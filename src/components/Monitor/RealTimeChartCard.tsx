@@ -40,18 +40,14 @@ export const RealTimeChartCard: React.FC = () => {
   const tickFill = tick.fill;
 
   return (
-    <section className="rounded-2xl bg-panel border border-line p-5">
+    <section className="card">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-extrabold">Grafik 5 sensor</h3>
-            {isPaused && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warn/15 text-warn border border-warn/30">
-                Dijeda
-              </span>
-            )}
-          </div>
+          <h3 className="text-sm font-extrabold">
+            Grafik 5 sensor
+            {isPaused && <span className="ml-2 text-xs font-bold text-warn">(dijeda)</span>}
+          </h3>
           <p className="text-xs text-muted">
             90 titik terakhir. Garis putus-putus = baseline sesi{' '}
             <code className="font-mono">{activeLogEntry.code}</code>
@@ -63,7 +59,7 @@ export const RealTimeChartCard: React.FC = () => {
           <button
             onClick={() => setShowBaselineRef((v) => !v)}
             disabled={!activeLogEntry.baseline}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors disabled:opacity-40 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40 ${
               showBaselineRef && activeLogEntry.baseline
                 ? 'bg-leaf/12 border-leaf/30 text-leaf'
                 : 'bg-inset border-line text-muted'
@@ -78,7 +74,7 @@ export const RealTimeChartCard: React.FC = () => {
           <button
             onClick={handleTogglePause}
             disabled={liveWindow.length === 0}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors disabled:opacity-40 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40 ${
               isPaused
                 ? 'bg-leaf text-onleaf border-leaf'
                 : 'bg-inset border-line text-ink hover:border-leaf/40'
@@ -108,14 +104,14 @@ export const RealTimeChartCard: React.FC = () => {
             <button
               key={key}
               onClick={() => toggleSensor(key)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                 hidden
                   ? 'bg-inset border-line text-muted line-through'
                   : 'bg-inset border-line text-ink'
               }`}
             >
               <span
-                className="h-2 w-2 rounded-full"
+                className="h-0.5 w-3.5"
                 style={{ backgroundColor: hidden ? 'rgb(var(--muted))' : meta.color }}
               />
               <span>{meta.label}</span>
@@ -128,10 +124,8 @@ export const RealTimeChartCard: React.FC = () => {
       {/* Chart Area */}
       <div className={`w-full ${data.length ? 'h-[260px] sm:h-[320px]' : 'min-h-[11rem]'}`}>
         {data.length === 0 ? (
-          <div className="h-full rounded-2xl border border-dashed border-line bg-inset flex flex-col items-center justify-center text-center p-6">
-            <div className="h-12 w-12 rounded-2xl bg-leaf/12 text-leaf flex items-center justify-center mb-3">
-              <Radio className="h-6 w-6" />
-            </div>
+          <div className="h-full border-y border-dashed border-line flex flex-col items-center justify-center text-center p-6">
+            <Radio className="h-6 w-6 text-leaf mb-3" />
             <h4 className="text-sm font-bold text-ink">
               Menunggu data dari ESP32
             </h4>
